@@ -468,6 +468,17 @@ def test_populated_layers_recording_graph_atlas_science_dynamics_lifelines(tmp_p
             ],
         },
     )
+    _write_json(
+        data_dir / "interview_bridges.json",
+        {
+            "relation": "suggested_theme_bridge",
+            "is_citation": False,
+            "disclaimer": "Conexões sugeridas, não são citações.",
+            "summary": {"guests_total": 1, "concepts_bridged": 1},
+            "concepts": [],
+            "guests": [],
+        },
+    )
 
     engine = SearchEngine(db_path, embedder=emb, speaker_map_path=data_dir / "speaker_map.json")
     app = create_app(engine=engine, data_dir=data_dir, public_data_dir=public_data_dir)

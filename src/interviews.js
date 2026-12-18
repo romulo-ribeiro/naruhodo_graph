@@ -91,3 +91,22 @@ export function loadInterviews() {
     }));
   return cachedPromise;
 }
+
+let cachedBridgePromise = null;
+
+/**
+ * Suggested "Convidado ↔ tema" bridges (interview ↔ theme episodes).
+ * Always labelled as suggested relationships, never citations.
+ */
+export function loadInterviewBridges() {
+  if (cachedBridgePromise) return cachedBridgePromise;
+  cachedBridgePromise = apiFetch("/api/interview-bridges")
+    .then((data) => {
+      if (!data || data.available === false) {
+        return { available: false, summary: null, concepts: [], guests: [] };
+      }
+      return data;
+    })
+    .catch(() => ({ available: false, summary: null, concepts: [], guests: [] }));
+  return cachedBridgePromise;
+}

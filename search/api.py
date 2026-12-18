@@ -398,6 +398,7 @@ def create_app(
             "topics_over_time": store.has_file("topics_over_time.json"),
             "related_episodes": has_related_full or has_related_pilot,
             "interviews": store.has_file("interviews.json"),
+            "interview_bridges": store.has_file("interview_bridges.json"),
         }
         return {
             **base,
@@ -1005,6 +1006,64 @@ def create_app(
                 item["media_url"] = direct_media_url(str(item["media_url"]))
             rows.append(item)
         return {"available": True, **doc, "interviews": rows}
+
+    @app.get("/api/interview-bridges")
+    def interview_bridges() -> dict:
+        doc = store.load_json("interview_bridges.json")
+        if doc is None:
+            return {
+                "available": False,
+                "reason": "Pontes convidado ↔ tema (interview_bridges.json) ainda não geradas.",
+                "relation": "suggested_theme_bridge",
+                "is_citation": False,
+                "summary": None,
+                "concepts": [],
+                "guests": [],
+            }
+
+        def _media(url: str | None, fid: str | None = None) -> str:
+            clean = direct_media_url(str(url or ""))
+            if clean:
+                return clean
+            return store.media_url_for(fid) if fid else ""
+
+        concepts_out: list[dict] = []
+        for concept in doc.get("concepts") or []:
+            item = dict(concept)
+            item["guests"] = [dict(g) for g in concept.get("guests") or []]
+            episodes_out: list[dict] = []
+            for ep in concept.get("theme_episodes") or []:
+                ep_item = dict(ep)
+                ep_item["media_url"] = _media(ep.get("media_url"), str(ep.get("file_id") or ""))
+                sample = ep.get("sample")
+                if isinstance(sample, dict):
+                    ep_item["sample"] = {**sample, "media_url": _media(sample.get("media_url"), str(ep.get("file_id") or ""))}
+                episodes_out.append(ep_item)
+            item["theme_episodes"] = episodes_out
+            concepts_out.append(item)
+
+        guests_out: list[dict] = []
+        for guest in doc.get("guests") or []:
+            item = dict(guest)
+            related_out: list[dict] = []
+            for rel in guest.get("related_theme_episodes") or []:
+                rel_item = dict(rel)
+                rel_item["media_url"] = _media(rel.get("media_url"), str(rel.get("file_id") or ""))
+                sample = rel.get("sample")
+                if isinstance(sample, dict):
+                    rel_item["sample"] = {**sample, "media_url": _media(sample.get("media_url"), str(rel.get("file_id") or ""))}
+                related_out.append(rel_item)
+            item["related_theme_episodes"] = related_out
+            guests_out.append(item)
+
+        return {
+            "available": True,
+            "relation": doc.get("relation") or "suggested_theme_bridge",
+            "is_citation": bool(doc.get("is_citation", False)),
+            **{k: v for k, v in doc.items() if k not in {"concepts", "guests"}},
+            "concepts": concepts_out,
+            "guests": guests_out,
+        }
 
     @app.get("/api/lifelines")
     def lifelines() -> dict:

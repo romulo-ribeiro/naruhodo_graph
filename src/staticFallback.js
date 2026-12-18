@@ -276,6 +276,7 @@ export async function smartApiFetch(path) {
     "/api/graph/layers": `${STATIC_API}/graph_layers.json`,
     // Versioned URL so browsers pick up catalog changes (fields, institutions) after a deploy.
     "/api/interviews": `${STATIC_API}/interviews.json?v=${encodeURIComponent(BUILD_ID)}`,
+    "/api/interview-bridges": `${STATIC_API}/interview_bridges.json?v=${encodeURIComponent(BUILD_ID)}`,
   };
   if (staticMap[pathname]) {
     try {

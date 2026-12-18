@@ -3,6 +3,7 @@ import {
   DEFAULT_INTERVIEW_SUMMARY,
   INTERVIEW_FIELD_ORDER,
   INTERVIEW_FIELDS,
+  loadInterviewBridges,
   loadInterviews,
 } from "../interviews.js";
 import { defaultLiveStats, loadLiveStats } from "../liveStats.js";
@@ -116,6 +117,8 @@ export class RetroView {
     this.searchResults = null;
     this.liveData = defaultLiveStats();
     this.interviewData = null;
+    this.bridgeData = null;
+    this.bridgeConcept = null;
     this.interviewYear = "all";
     this.interviewField = "all";
     this.interviewShowAll = false;
@@ -439,9 +442,18 @@ export class RetroView {
 
   async _hydrateLiveData() {
     try {
-      const [live, interviews] = await Promise.all([loadLiveStats(), loadInterviews()]);
+      const [live, interviews, bridges] = await Promise.all([
+        loadLiveStats(),
+        loadInterviews(),
+        loadInterviewBridges(),
+      ]);
       this.liveData = live;
       this.interviewData = interviews;
+      this.bridgeData = bridges;
+      const bridgeConcepts = Array.isArray(bridges?.concepts) ? bridges.concepts : [];
+      if (!this.bridgeConcept && bridgeConcepts.length) {
+        this.bridgeConcept = bridgeConcepts[0].id;
+      }
       this._render();
     } catch {
       // Keep calibrated archival defaults when API is offline
@@ -465,6 +477,26 @@ export class RetroView {
 
   _getInterviews() {
     return Array.isArray(this.interviewData?.interviews) ? this.interviewData.interviews : [];
+  }
+
+  _getBridgeConcepts() {
+    return Array.isArray(this.bridgeData?.concepts) ? this.bridgeData.concepts : [];
+  }
+
+  _getGuestBridge(fileId) {
+    const guests = Array.isArray(this.bridgeData?.guests) ? this.bridgeData.guests : [];
+    return guests.find((g) => String(g.file_id) === String(fileId)) || null;
+  }
+
+  _bridgeConceptById(id) {
+    const concepts = this._getBridgeConcepts();
+    return concepts.find((c) => c.id === id) || concepts[0] || null;
+  }
+
+  _shortEpisodeTitle(title) {
+    return String(title || "")
+      .replace(/^Naruhodo\s+(?:#\d+|Extra)\s*[-–—:]\s*/i, "")
+      .trim();
   }
 
   _getFilteredInterviews() {
@@ -507,7 +539,17 @@ export class RetroView {
           ? `<img class="interview-cover" src="${escapeHtml(it.cover_url)}" alt="Capa do Naruhodo Entrevista #${num} — ${escapeHtml(guest)}" width="72" height="72" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true">`
           : "";
         const bio = it.bio ? `<details class="interview-bio"><summary>Ver bio</summary><p>${escapeHtml(it.bio)}</p></details>` : "";
-
+        const relatedEpisodes = (this._getGuestBridge(it.file_id)?.related_theme_episodes || []).slice(0, 3);
+        const relatedHtml = relatedEpisodes.length
+          ? `<div class="interview-theme-links"><span class="interview-theme-links-kicker">PONTES SUGERIDAS</span>${relatedEpisodes
+              .map((r) => {
+                const fid = String(r.file_id || r.episode_number || "");
+                const label = r.episode_number != null ? `#${r.episode_number}` : "Extra";
+                const short = this._shortEpisodeTitle(r.episode_title).slice(0, 46);
+                return `<button type="button" class="interview-theme-link" data-open-ep="${escapeHtml(fid)}" title="${escapeHtml(r.episode_title || "")} · relação sugerida, não é citação">${escapeHtml(label)} ${escapeHtml(short)}</button>`;
+              })
+              .join("")}</div>`
+          : "";
         return `
           <article class="interview-card">
             ${cover}
@@ -517,6 +559,7 @@ export class RetroView {
               <p class="interview-role">${role}</p>
               ${fieldPill}
               ${bio}
+              ${relatedHtml}
               <button type="button" class="btn-zine btn-zine-primary interview-play" data-interview-play="${escapeHtml(it.file_id)}" aria-label="Ouvir Naruhodo Entrevista #${num} — ${escapeHtml(guest)}">${ICON_PLAY} Ouvir episódio</button>
             </div>
           </article>`;
@@ -545,9 +588,14 @@ export class RetroView {
       toggle.textContent = this.interviewShowAll ? "Mostrar apenas os 12 mais recentes ↑" : `Mostrar todos os ${filtered.length} convidados ↓`;
     }
     this._bindInterviewActions(slot);
+    this._bindCardActions(slot);
   }
 
   _playInterview(fileId) {
+    this._playInterviewAt(fileId, 0);
+  }
+
+  _playInterviewAt(fileId, startSec = 0) {
     const it = this._getInterviews().find((row) => String(row.file_id) === String(fileId));
     if (!it) return;
     const num = String(it.number ?? "").padStart(2, "0");
@@ -555,9 +603,9 @@ export class RetroView {
       title: `Naruhodo Entrevista #${num} — ${it.guest || "Convidado"}`,
       coverUrl: it.cover_url || "",
       mediaUrl: it.media_url || "",
-      startSec: 0,
+      startSec,
       speaker: it.guest || "",
-      provenance: "Naruhodo Entrevista · metadados oficiais do feed",
+      provenance: "Naruhodo Entrevista · relação sugerida, não é citação",
     });
   }
 
@@ -748,6 +796,241 @@ export class RetroView {
       </article>`;
   }
 
+  _renderBridgePanel() {
+    const data = this.bridgeData;
+    const concepts = this._getBridgeConcepts();
+    if (!concepts.length) return "";
+    const summary = data?.summary || {};
+    const active = this._bridgeConceptById(this.bridgeConcept);
+    const activeId = active?.id;
+    const chips = concepts
+      .map((c) => {
+        const isActive = c.id === activeId;
+        return `<button type="button" class="bridge-chip ${isActive ? "active" : ""}" data-bridge-concept="${escapeHtml(c.id)}" aria-pressed="${isActive}">
+            <span class="bridge-chip-label">${escapeHtml(c.label)}</span>
+            <span class="bridge-chip-count">${Number(c.guest_count || 0)} convidados · ${Number(c.theme_episodes_count || 0)} eps</span>
+          </button>`;
+      })
+      .join("");
+    const transcribed = Number(summary.transcripts_found ?? this.interviewData?.summary?.transcribed ?? 0);
+    const guestsWithConcepts = Number(summary.guests_with_concepts ?? 0);
+    const conceptsCount = Number(summary.concepts_bridged ?? concepts.length);
+    return `
+      <article class="forensic-card interview-bridge-card" id="retroBridgePanel">
+        <div class="zine-card-head">
+          <span class="retro-kicker kicker-lime" style="margin:0">PONTES CONVIDADO ↔ TEMA · ${conceptsCount} CONCEITOS</span>
+          <span class="interview-bridge-pill">RELAÇÕES SUGERIDAS · NUNCA CITAÇÕES</span>
+        </div>
+        <p class="interview-map-note bridge-intro">
+          Cruzamento das ${transcribed} entrevistas transcritas com os 487 episódios temáticos: ${guestsWithConcepts} convidados falam de conceitos
+          acompanhados pelo acervo, e cada convidado também recebe pontes por vocabulário parecido. Escolha um conceito para ver o mapa —
+          todas as ligações são <strong>relações sugeridas</strong>, nunca citações nem referências.
+        </p>
+        <div class="bridge-chips" role="group" aria-label="Escolher conceito para ver as pontes">${chips}</div>
+        <div id="retroBridgeDetail">${this._renderBridgeDetailHtml()}</div>
+        <p class="interview-map-note">${escapeHtml(
+          data?.disclaimer ||
+            "Conexões sugeridas por conceitos e vocabulário compartilhado entre as transcrições das entrevistas e os episódios temáticos. Não são citações nem referências bibliográficas.",
+        )}</p>
+      </article>`;
+  }
+
+  _renderBridgeDetailHtml() {
+    const concept = this._bridgeConceptById(this.bridgeConcept);
+    if (!concept) return "";
+    const guests = (concept.guests || []).slice(0, 6);
+    const episodes = (concept.theme_episodes || []).slice(0, 8);
+    const W = 1000;
+    const H = 430;
+    const cx = W / 2;
+    const cy = H / 2;
+
+    const placeArc = (idx, count, dir) => {
+      const t = count <= 1 ? 0 : (idx / (count - 1)) * 2 - 1;
+      const angle = t * Math.PI * 0.38;
+      return {
+        x: Number((cx + dir * Math.cos(angle) * 360).toFixed(2)),
+        y: Number((cy + Math.sin(angle) * 155).toFixed(2)),
+      };
+    };
+    const wrapLabel = (text, maxChars = 16) => {
+      const words = String(text || "").split(/\s+/).filter(Boolean);
+      const lines = [];
+      let line = "";
+      for (const word of words) {
+        if (!line) line = word;
+        else if (`${line} ${word}`.length <= maxChars) line += ` ${word}`;
+        else {
+          lines.push(line);
+          line = word;
+        }
+        if (lines.length === 2) break;
+      }
+      if (lines.length < 2 && line) lines.push(line);
+      if (lines.length === 2 && words.join(" ").length > lines.join(" ").length + 1) {
+        lines[1] = `${lines[1].slice(0, Math.max(0, lines[1].length - 1))}…`;
+      }
+      return lines.slice(0, 2);
+    };
+
+    const centerLines = wrapLabel(concept.label, 14);
+    const centerSvg = `
+      <g class="bridge-center">
+        <circle cx="${cx}" cy="${cy}" r="66" fill="#0b1536" stroke="#d9f99d" stroke-width="2"/>
+        <text x="${cx}" y="${cy - 10}" text-anchor="middle" class="bridge-center-kicker">CONCEITO</text>
+        ${centerLines
+          .map(
+            (line, idx) =>
+              `<text x="${cx}" y="${cy + 8 + idx * 14}" text-anchor="middle" class="bridge-center-label">${escapeHtml(line)}</text>`,
+          )
+          .join("")}
+      </g>`;
+
+    const guestNodes = guests
+      .map((g, idx) => {
+        const pos = placeArc(idx, guests.length, -1);
+        const item = this._getInterviews().find((it) => String(it.file_id) === String(g.file_id));
+        const color = INTERVIEW_FIELDS[g.field]?.color || "#94a3b8";
+        const r = 23;
+        const clipId = `bridge-clip-${g.file_id}`;
+        const media = item?.cover_url
+          ? `<clipPath id="${clipId}"><circle cx="${pos.x}" cy="${pos.y}" r="${r - 1.5}"/></clipPath><image href="${escapeHtml(item.cover_url)}" x="${(pos.x - r + 1.5).toFixed(2)}" y="${(pos.y - r + 1.5).toFixed(2)}" width="${(r - 1.5) * 2}" height="${(r - 1.5) * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>`
+          : `<text x="${pos.x}" y="${(pos.y + 4).toFixed(2)}" text-anchor="middle" class="bridge-node-num">${String(g.number ?? "").padStart(2, "0")}</text>`;
+        const sec = Number(g.sample?.start_sec ?? 0);
+        const shortName = wrapLabel(g.guest, 15)[0] || g.guest;
+        return `
+          <g class="bridge-node bridge-node-guest" data-bridge-play="${escapeHtml(g.file_id)}" data-bridge-sec="${sec}" tabindex="0" role="button" aria-label="Ouvir ${escapeHtml(g.guest)} em ${escapeHtml(concept.label)}">
+            <title>${escapeHtml(g.guest)} — ${escapeHtml(g.field_label || "")} · ${Number(g.mentions || 0)}× ${escapeHtml(concept.label)}. Clique para ouvir o trecho.</title>
+            <path d="M ${cx} ${cy} Q ${(cx + pos.x) / 2} ${cy} ${pos.x} ${pos.y}" class="bridge-edge" stroke="${color}"/>
+            <circle cx="${pos.x}" cy="${pos.y}" r="${r + 3}" fill="#0b1536" stroke="${color}" stroke-width="1.6"/>
+            ${media}
+            <text x="${pos.x}" y="${(pos.y + r + 16).toFixed(2)}" text-anchor="middle" class="bridge-node-label">${escapeHtml(shortName)}</text>
+          </g>`;
+      })
+      .join("");
+
+    const episodeNodes = episodes
+      .map((ep, idx) => {
+        const pos = placeArc(idx, episodes.length, 1);
+        const r = 21;
+        const num = ep.episode_number != null ? `#${ep.episode_number}` : "EX";
+        const sec = Number(ep.sample?.start_sec ?? 0);
+        const shortTitle = wrapLabel(this._shortEpisodeTitle(ep.episode_title), 15)[0] || num;
+        const fid = String(ep.file_id || ep.episode_number || "");
+        return `
+          <g class="bridge-node bridge-node-ep" data-play-ep="${escapeHtml(fid)}" data-play-sec="${sec}" data-play-title="${escapeHtml(ep.episode_title || "")}" data-play-speaker="${escapeHtml(ep.sample?.speaker || "")}" tabindex="0" role="button" aria-label="Ouvir ${escapeHtml(ep.episode_title || num)}">
+            <title>${escapeHtml(ep.episode_title || num)} · ${Number(ep.mentions || 0)}× ${escapeHtml(concept.label)}. Clique para ouvir o trecho.</title>
+            <path d="M ${cx} ${cy} Q ${(cx + pos.x) / 2} ${cy} ${pos.x} ${pos.y}" class="bridge-edge bridge-edge-ep"/>
+            <circle cx="${pos.x}" cy="${pos.y}" r="${r}" fill="#0f1b2e" stroke="#d9f99d" stroke-width="1.6"/>
+            <text x="${pos.x}" y="${(pos.y + 3.5).toFixed(2)}" text-anchor="middle" class="bridge-node-ep-num">${escapeHtml(num)}</text>
+            <text x="${pos.x}" y="${(pos.y + r + 14).toFixed(2)}" text-anchor="middle" class="bridge-node-label">${escapeHtml(shortTitle)}</text>
+          </g>`;
+      })
+      .join("");
+
+    const guestRows = guests
+      .map((g) => {
+        const sec = Number(g.sample?.start_sec ?? 0);
+        const excerpt = g.sample?.excerpt || "";
+        return `
+          <li class="bridge-row">
+            <div class="bridge-row-head">
+              <span class="bridge-row-title">${escapeHtml(g.guest)}</span>
+              <span class="bridge-row-meta">#${String(g.number ?? "").padStart(2, "0")} · ${Number(g.mentions || 0)}×</span>
+            </div>
+            ${excerpt ? `<p class="bridge-quote">“${escapeHtml(excerpt)}”</p>` : ""}
+            <div class="bridge-row-actions">
+              <button type="button" class="btn-zine btn-zine-primary bridge-btn" data-bridge-play="${escapeHtml(g.file_id)}" data-bridge-sec="${sec}">${ICON_PLAY} Ouvir trecho · ${formatTime(sec)}</button>
+              <span class="bridge-row-tag">${escapeHtml(INTERVIEW_FIELDS[g.field]?.short || g.field_label || "")}</span>
+            </div>
+          </li>`;
+      })
+      .join("");
+
+    const episodeRows = episodes
+      .map((ep) => {
+        const sec = Number(ep.sample?.start_sec ?? 0);
+        const excerpt = ep.sample?.excerpt || "";
+        const fid = String(ep.file_id || ep.episode_number || "");
+        const numLabel = ep.episode_number != null ? `#${ep.episode_number}` : "Extra";
+        return `
+          <li class="bridge-row">
+            <div class="bridge-row-head">
+              <span class="bridge-row-title">${escapeHtml(numLabel)} · ${escapeHtml(this._shortEpisodeTitle(ep.episode_title) || "Episódio temático")}</span>
+              <span class="bridge-row-meta">${Number(ep.mentions || 0)}×</span>
+            </div>
+            ${excerpt ? `<p class="bridge-quote">“${escapeHtml(excerpt)}”</p>` : ""}
+            <div class="bridge-row-actions">
+              <button type="button" class="btn-zine btn-zine-paper bridge-btn" data-play-ep="${escapeHtml(fid)}" data-play-sec="${sec}" data-play-title="${escapeHtml(ep.episode_title || "")}" data-play-speaker="${escapeHtml(ep.sample?.speaker || "")}">${ICON_PLAY} Ouvir trecho · ${formatTime(sec)}</button>
+              <button type="button" class="btn-zine btn-zine-lime-ghost bridge-btn" data-open-ep="${escapeHtml(fid)}">Ver episódio</button>
+            </div>
+          </li>`;
+      })
+      .join("");
+
+    return `
+      <div class="bridge-detail">
+        <div class="bridge-detail-head">
+          <span class="bridge-detail-tag">${escapeHtml(concept.category || "conceito")}</span>
+          <h3 class="bridge-detail-title">${escapeHtml(concept.label)}</h3>
+          <p class="bridge-detail-meta">
+            ${Number(concept.guest_count || 0)} convidados · ${Number(concept.interview_mentions || 0)} menções nas entrevistas ·
+            ${Number(concept.theme_episodes_count || 0)} episódios temáticos · ${Number(concept.theme_mentions || 0)} menções no acervo
+          </p>
+        </div>
+        <div class="bridge-map-wrap">
+          <svg class="bridge-map-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mapa de pontes do conceito ${escapeHtml(concept.label)}: convidados à esquerda, episódios temáticos à direita">
+            ${guestNodes}
+            ${episodeNodes}
+            ${centerSvg}
+          </svg>
+        </div>
+        <div class="bridge-columns">
+          <div class="bridge-column">
+            <div class="origins-block-title">CONVIDADOS QUE FALAM DO CONCEITO</div>
+            <ul class="bridge-list">${guestRows}</ul>
+          </div>
+          <div class="bridge-column">
+            <div class="origins-block-title">EPISÓDIOS TEMÁTICOS COM O CONCEITO</div>
+            <ul class="bridge-list">${episodeRows}</ul>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  _updateBridgePanel(conceptId) {
+    this.bridgeConcept = conceptId;
+    const detail = this.container?.querySelector("#retroBridgeDetail");
+    if (detail) {
+      detail.innerHTML = this._renderBridgeDetailHtml();
+      this._bindCardActions(detail);
+      this._bindBridgeActions(detail);
+    }
+    this.container?.querySelectorAll("[data-bridge-concept]").forEach((btn) => {
+      const active = btn.dataset.bridgeConcept === conceptId;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  _bindBridgeActions(scope) {
+    scope.querySelectorAll("[data-bridge-play]").forEach((btn) => {
+      const activate = () => this._playInterviewAt(btn.dataset.bridgePlay, Number(btn.dataset.bridgeSec || 0));
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        activate();
+      });
+      if (btn.tagName.toLowerCase() !== "button") {
+        btn.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            activate();
+          }
+        });
+      }
+    });
+  }
+
   _renderInterviewsSection() {
     const data = this.interviewData;
     const summary = data?.summary || DEFAULT_INTERVIEW_SUMMARY;
@@ -786,6 +1069,11 @@ export class RetroView {
     const showToggle = noFilters && filtered.length > 12;
     const firstMonthYear = this._interviewMonthYear(summary.first_date) || "set/2023";
     const lastYear = String(summary.last_date || "").slice(0, 4) || "2026";
+    const transcribed = Number(summary.transcribed ?? 0);
+    const transcriptionPill =
+      transcribed > 0
+        ? `TRANSCRIÇÕES ${transcribed}/${total} · PONTES SUGERIDAS`
+        : "METADADOS OFICIAIS · SEM TRANSCRIÇÃO";
 
     return `
       <!-- TRACK · NARUHODO ENTREVISTA (SÉRIE PARALELA) -->
@@ -803,7 +1091,7 @@ export class RetroView {
             <article class="forensic-card">
               <div class="zine-card-head">
                 <span class="retro-kicker kicker-bib-ink" style="margin:0">A SÉRIE EM NÚMEROS</span>
-                <span class="interview-status-pill">METADADOS OFICIAIS · SEM TRANSCRIÇÃO</span>
+                <span class="interview-status-pill">${transcriptionPill}</span>
               </div>
               <div class="interview-stat-grid">
                 <div class="interview-stat"><strong>${total}</strong><span>convidados</span></div>
@@ -823,6 +1111,7 @@ export class RetroView {
 
           ${this._renderFieldMap()}
           ${this._renderOriginsPanel()}
+          ${this._renderBridgePanel()}
 
           <div class="interview-filter-row">
             <div class="retro-chip-group" role="group" aria-label="Filtrar entrevistas por ano">${yearChips}</div>
@@ -836,9 +1125,12 @@ export class RetroView {
           <div class="interview-footer-row">
             <button type="button" class="btn-zine btn-zine-lime-ghost" id="retroInterviewToggleAll" ${showToggle ? "" : "hidden"}>${this.interviewShowAll ? "Mostrar apenas os 12 mais recentes ↑" : `Mostrar todos os ${filtered.length} convidados ↓`}</button>
             <p class="interview-note">
-              Séries paralelas usam apenas os metadados públicos do feed oficial (convidado, área, bio, capa e áudio) e ficam fora das
-              métricas de vozes, citações, conceitos e busca dos 487 episódios temáticos. As transcrições estão planejadas para uma
-              camada separada e não alteram esta retrospectiva.
+              Séries paralelas ficam fora das métricas de vozes, citações, conceitos e busca dos 487 episódios temáticos.
+              ${
+                transcribed > 0
+                  ? `${transcribed} entrevistas transcritas alimentam uma camada separada de pontes convidado ↔ tema — sempre relações sugeridas, nunca citações.`
+                  : "As transcrições estão planejadas para uma camada separada e não alteram esta retrospectiva."
+              }
             </p>
           </div>
 
@@ -1488,6 +1780,12 @@ export class RetroView {
     const fieldMapEl = this.container.querySelector("#retroFieldMap");
     if (fieldMapEl) this._bindInterviewActions(fieldMapEl);
     this._updateFieldMapState();
+
+    this.container.querySelectorAll("[data-bridge-concept]").forEach((btn) => {
+      btn.addEventListener("click", () => this._updateBridgePanel(btn.dataset.bridgeConcept));
+    });
+    const bridgeDetail = this.container.querySelector("#retroBridgeDetail");
+    if (bridgeDetail) this._bindBridgeActions(bridgeDetail);
 
     const form = this.container.querySelector("#retroSearchForm");
     const input = this.container.querySelector("#retroSearchInput");

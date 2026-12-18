@@ -12,6 +12,7 @@ from indexer.build_interviews_catalog import (
     direct_media_url,
     extract_role,
     parse_title,
+    refresh_transcript_flags,
 )
 from search.api import create_app
 from tests.test_api_v2 import _build_studio_fixture
@@ -95,6 +96,25 @@ SAMPLE_FEED = """<?xml version="1.0" encoding="UTF-8"?>
   </channel>
 </rss>
 """.encode("utf-8")
+
+
+def test_refresh_transcript_flags_without_feed(tmp_path: Path):
+    transcripts_dir = tmp_path / "transcripts"
+    transcripts_dir.mkdir()
+    (transcripts_dir / "entrevista-02.json").write_text('{"segments": []}', encoding="utf-8")
+    payload = {
+        "summary": {"total": 0, "transcribed": 0, "transcription_status": "pending"},
+        "interviews": [
+            {"file_id": "entrevista-01", "has_transcript": False},
+            {"file_id": "entrevista-02", "has_transcript": False},
+        ],
+    }
+    refresh_transcript_flags(payload, transcripts_dir)
+    assert payload["interviews"][0]["has_transcript"] is False
+    assert payload["interviews"][1]["has_transcript"] is True
+    assert payload["summary"]["total"] == 2
+    assert payload["summary"]["transcribed"] == 1
+    assert payload["summary"]["transcription_status"] == "partial"
 
 
 def test_parse_title_and_role_helpers():

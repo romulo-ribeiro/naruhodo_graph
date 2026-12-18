@@ -392,6 +392,23 @@ def build_from_feed_xml(xml_bytes: bytes, transcripts_dir: Path | None = None) -
     return payload, catalog_rows
 
 
+def refresh_transcript_flags(payload: dict, transcripts_dir: Path) -> dict:
+    """Update has_transcript flags and transcription summary without re-fetching the feed."""
+    interviews = payload.get("interviews") or []
+    for row in interviews:
+        fid = str(row.get("file_id") or "")
+        row["has_transcript"] = bool(fid and (transcripts_dir / f"{fid}.json").is_file())
+    total = len(interviews)
+    transcribed = sum(1 for row in interviews if row.get("has_transcript"))
+    summary = payload.setdefault("summary", {})
+    summary["total"] = total
+    summary["transcribed"] = transcribed
+    summary["transcription_status"] = (
+        "complete" if total and transcribed == total else ("partial" if transcribed else "pending")
+    )
+    return payload
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--feed-url", default=FEED_URL)
@@ -400,12 +417,34 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--catalog-output", type=Path, default=None)
     parser.add_argument(
+        "--transcripts-only",
+        action="store_true",
+        help="Refresh has_transcript flags in an existing interviews.json without fetching the feed",
+    )
+    parser.add_argument(
         "--transcripts-dir",
         type=Path,
         default=Path("data/transcripts/whisperx-large-v3-entrevistas"),
         help="Directory checked for future interview transcripts (has_transcript flag)",
     )
     args = parser.parse_args()
+
+    output = args.output or (args.data_dir / "interviews.json")
+    catalog_output = args.catalog_output or (args.data_dir / "catalog_interviews.json")
+
+    if args.transcripts_only:
+        if not output.is_file():
+            parser.error(f"--transcripts-only requires an existing {output}")
+        payload = json.loads(output.read_text(encoding="utf-8"))
+        refresh_transcript_flags(payload, args.transcripts_dir)
+        output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        summary = payload["summary"]
+        print(
+            f"Transcript flags refreshed: {summary['transcribed']}/{summary['total']} "
+            f"({summary['transcription_status']})"
+        )
+        print(f"  -> {output}")
+        return 0
 
     if args.feed_xml is not None:
         xml_bytes = args.feed_xml.read_bytes()
@@ -414,8 +453,6 @@ def main() -> int:
         xml_bytes = urllib.request.urlopen(req, timeout=60).read()
 
     payload, catalog_rows = build_from_feed_xml(xml_bytes, transcripts_dir=args.transcripts_dir)
-    output = args.output or (args.data_dir / "interviews.json")
-    catalog_output = args.catalog_output or (args.data_dir / "catalog_interviews.json")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     catalog_output.write_text(json.dumps(catalog_rows, ensure_ascii=False, indent=2), encoding="utf-8")

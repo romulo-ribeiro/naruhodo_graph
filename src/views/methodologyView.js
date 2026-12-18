@@ -172,10 +172,10 @@ export class MethodologyView {
               mais <code>6</code> episódios extras).
             </p>
             <ul class="method-list">
-              <li><strong>O que ficou fora:</strong> as <strong>${s.interviews} entrevistas</strong> do spin-off <em>Naruhodo Entrevista</em> (${String(s.interviewHours).replace(".", ",")}h, desde ${s.interviewStart}) e as reprises foram excluídas para manter consistência na dinâmica entre Ken e Altay e no formato tradicional pergunta-resposta. As entrevistas aparecem em um <strong>capítulo separado na Retrospectiva</strong>, apenas com metadados públicos do feed (convidado, área, bio, capa e áudio), fora das métricas de vozes, citações, conceitos e busca. Quando forem transcritas, ficarão em uma camada própria, sem alterar os números dos ${s.episodes} episódios temáticos.</li>
+              <li><strong>O que ficou fora:</strong> as <strong>${s.interviews} entrevistas</strong> do spin-off <em>Naruhodo Entrevista</em> (${String(s.interviewHours).replace(".", ",")}h, desde ${s.interviewStart}) e as reprises foram excluídas para manter consistência na dinâmica entre Ken e Altay e no formato tradicional pergunta-resposta. As entrevistas aparecem em um <strong>capítulo separado na Retrospectiva</strong>, com metadados públicos do feed (convidado, área, bio, capa e áudio) e transcrições em uma camada própria, fora das métricas de vozes, citações, conceitos e busca dos ${s.episodes} episódios temáticos. As <strong>pontes convidado ↔ tema</strong> cruzam os conceitos falados nas entrevistas com as menções do acervo temático e são sempre <strong>relações sugeridas</strong> — nunca citações ou referências bibliográficas.</li>
               <li><strong>Notas oficiais preservadas:</strong> os textos HTML da descrição de cada episódio foram analisados separadamente para extrair títulos, links, DOIs e citações a episódios anteriores sem alterar os arquivos originais.</li>
             </ul>
-            <div class="method-spec-line">Feed RSS oficial · ${s.episodes} episódios temáticos + ${s.interviews} entrevistas (metadados) · ${s.references.toLocaleString("pt-BR")} referências</div>
+            <div class="method-spec-line">Feed RSS oficial · ${s.episodes} episódios temáticos + ${s.interviews} entrevistas transcritas em camada separada · ${s.references.toLocaleString("pt-BR")} referências</div>
           </section>
 
           <section id="m-transcricao" class="method-section">
