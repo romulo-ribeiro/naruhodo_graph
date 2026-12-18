@@ -1,3 +1,16 @@
 node_modules/
 dist/
+dist-pages/
 .claude/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+pilot/media/
+pilot/naruhodo-whisperx-large-v3/
+public/static-api/
+public/pagefind/
+docs/DEPLOY_PRIVATE.md
+.wrangler/
+.impeccable/
