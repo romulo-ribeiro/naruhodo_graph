@@ -1,179 +1,385 @@
 <!DOCTYPE html>
 <html lang="pt-br">
-
 <head>
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-L7Y76TEQ9S"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag() { dataLayer.push(arguments); }
-        gtag('js', new Date());
-        gtag('config', 'G-L7Y76TEQ9S');
-    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Naruhodo em Grafo</title>
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <title>Naruhodo! 10 Anos (2016–2026) — Retrospectiva, Busca em Áudio &amp; Mapa de Conexões</title>
+    <meta name="description" content="Retrospectiva interativa de 10 anos do podcast Naruhodo: 487 episódios transcritos, busca em português natural com áudio no segundo exato, mapa de conexões entre episódios e trilhas de estudo.">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
-    <link rel="manifest" href="/site.webmanifest">
-    <meta name="theme-color" content="#ffffff">
-    <meta name="description"
-        content="Visualize a rede de conexões entre os episódios do podcast Naruhodo. Explore quais episódios se referenciam e descubra métricas de cada nó.">
-
-    <!-- Open Graph -->
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="Grafo do Naruhodo">
-    <meta property="og:description"
-        content="Visualize a rede de conexões entre os episódios do podcast Naruhodo. Explore quais episódios se referenciam e descubra métricas de cada nó.">
-    <meta property="og:url" content="https://patricknatan.github.io/naruhodo_graph/">
-    <meta property="og:image" content="https://patricknatan.github.io/naruhodo_graph/android-chrome-512x512.png">
-
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="Grafo do Naruhodo">
-    <meta name="twitter:description" content="Visualize a rede de conexões entre os episódios do podcast Naruhodo.">
-    <meta name="twitter:image" content="https://patricknatan.github.io/naruhodo_graph/android-chrome-512x512.png">
-
-    <link rel="stylesheet" href="https://unpkg.com/papercss@1.9.2/dist/paper.min.css">
-    <link rel="stylesheet" href="/styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=Fraunces:ital,opsz,wght@1,9..144,700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/search.css">
+    <link rel="stylesheet" href="/zine.css">
 </head>
-
 <body>
-    <div class="container">
-        <div class="podcast-buttons">
-            <a href="https://open.spotify.com/show/1EAAAOIGupWaGwidmMTTi0" target="_blank" rel="noopener" class="podcast-button spotify-button">
-                <img src="https://upload.wikimedia.org/wikipedia/commons/1/19/Spotify_logo_without_text.svg" alt="Spotify" class="podcast-icon">
-                Ouça no Spotify
-            </a>
-            <a href="https://orelo.cc/podcast/5ed14b79f3ecec6004c1d7d2" target="_blank" rel="noopener" class="podcast-button orelo-button">
-                <svg viewBox="0 0 39 36" fill="none" xmlns="http://www.w3.org/2000/svg" class="podcast-icon orelo-icon"><path d="M17.3747 0.666504C7.77951 0.666504 0 8.44696 0 18.0036C0 27.5603 7.77951 35.3332 17.347 35.3332H21.3557C22.7232 35.3332 24.0679 35.2649 25.367 34.9688C26.4762 34.7259 27.5322 34.3692 28.5274 33.8985C30.4267 33.0484 32.174 31.849 33.6859 30.3385C36.9831 27.0593 38.7988 22.6947 38.7988 18.0492C38.7988 13.4037 36.9831 9.03903 33.6859 5.75986C30.9813 3.04998 27.5246 1.34967 23.7944 0.833499C23.7944 0.833499 23.7944 0.833499 23.7944 0.825908C23.7032 0.818318 23.6196 0.810727 23.5285 0.803136C22.8143 0.712048 22.085 0.666504 21.3557 0.666504H17.3747ZM18.1421 27.9778C17.899 27.5831 17.671 27.1808 17.4583 26.7633C17.3823 26.6115 17.314 26.4597 17.238 26.3003V26.3306C17.238 26.3306 17.2152 26.2775 17.2076 26.2471C16.0756 23.8029 15.4527 20.9792 15.4527 18.0188C15.4527 13.8667 16.6758 9.98028 18.8258 7.04268C20.9758 9.97269 22.199 13.8667 22.199 18.0188C22.199 22.1633 20.9834 26.0422 18.841 28.9722C18.5903 28.661 18.3624 28.327 18.1421 27.9778ZM24.2958 17.2977C24.2958 17.199 24.2958 17.1079 24.2882 17.0093C24.2806 16.8271 24.273 16.6449 24.2578 16.4627C24.2578 16.3716 24.2426 16.2805 24.235 16.197C24.2198 15.9769 24.197 15.7568 24.1742 15.5367C24.1666 15.4532 24.1514 15.3773 24.1438 15.2938C24.121 15.1192 24.0982 14.9446 24.0755 14.77C24.0679 14.6941 24.0527 14.6182 24.0451 14.5423C24.0071 14.3222 23.9691 14.0944 23.9311 13.8743C23.9159 13.7908 23.9007 13.7149 23.8855 13.639C23.8475 13.434 23.802 13.2215 23.7564 13.0166C23.7412 12.9558 23.7336 12.9027 23.7184 12.842C23.6728 12.637 23.6196 12.4321 23.5664 12.2271C23.5513 12.1588 23.5285 12.0905 23.5133 12.0222C23.4525 11.7945 23.3841 11.5743 23.3157 11.3466C23.3005 11.2935 23.2778 11.2403 23.2626 11.1872C23.2018 10.9898 23.1334 10.7925 23.065 10.5951C23.0498 10.5496 23.0346 10.4964 23.0119 10.4509C22.9283 10.2232 22.8447 10.003 22.7535 9.78292C22.7308 9.72978 22.708 9.67665 22.6852 9.62352C22.594 9.39579 22.4952 9.16807 22.3889 8.94794C22.2825 8.72022 22.1762 8.4925 22.0622 8.27237C22.0394 8.22683 22.0166 8.18128 21.9938 8.14333C21.8799 7.9232 21.7583 7.70307 21.6368 7.49053C21.6216 7.46776 21.6064 7.4374 21.5912 7.41463C21.4696 7.20968 21.3481 7.00473 21.2265 6.80737C21.2113 6.7846 21.1961 6.75423 21.1809 6.73146C21.0442 6.51892 20.9074 6.31398 20.7631 6.10903C20.7403 6.07866 20.7175 6.0483 20.6947 6.01794C20.5504 5.81299 20.3984 5.60804 20.2389 5.40309C19.4944 4.44667 18.6435 3.58892 17.6862 2.81467H21.3633C25.443 2.81467 29.2719 4.42389 32.1589 7.29317C35.0382 10.1625 36.626 13.9806 36.626 18.0416C36.626 22.1026 35.0382 25.9207 32.1589 28.79C30.9281 30.0197 29.5226 31.0065 27.9956 31.7428C27.0915 32.1375 26.1343 32.35 25.1391 32.35C23.3689 32.35 21.7279 31.6821 20.3376 30.5207C23.1334 26.8696 24.4477 22.0571 24.3034 17.3053L24.2958 17.2977Z" fill="currentColor"></path></svg>
-                Ouça na Orelo
-            </a>
+    <header class="topbar">
+        <div class="reading-progress-track" aria-hidden="true">
+            <div id="readingProgressFill" class="reading-progress-fill"></div>
         </div>
-
-        <div class="container-title">
-            <h1 class="title">Rede dos episódios do Naruhodo</h1>
-            <img src="https://m.media-amazon.com/images/I/41r5bvmh4EL.jpg" alt="Naruhodo Logo">
-        </div>
-
-        <div class="search-bar">
-            <label for="EpNumber" class="sr-only">Pesquisar episódio por número ou título</label>
-            <input id="EpNumber" type="text" placeholder="Nº ou título do episódio" inputmode="text">
-            <div class="search-buttons">
-                <button type="button" id="searchButton" class="search-button">Pesquisar</button>
-                <button type="button" id="clearButton" class="clear-button">Limpar</button>
-            </div>
-            <div id="searchMessage" class="message" role="status" aria-live="polite"></div>
-        </div>
-
-        <div class="tabs">
-            <button class="tab-button active" data-tab="graphTab">
-                <span class="tab-label-full">Grafo</span>
-                <span class="tab-label-short">Grafo</span>
-            </button>
-            <button class="tab-button" data-tab="nodeInfoTab" disabled>
-                <span class="tab-label-full">Informações do nó</span>
-                <span class="tab-label-short">Info do Nó</span>
-            </button>
-            <button class="tab-button" data-tab="detailsTab" disabled>
-                <span class="tab-label-full">Episódios Relacionados</span>
-                <span class="tab-label-short">Relacionados</span>
-            </button>
-            <button class="tab-button" data-tab="rankingTab">
-                <span class="tab-label-full">Ranking de episódios</span>
-                <span class="tab-label-short">Ranking</span>
-            </button>
-        </div>
-
-<div id="graphTab" class="tab-content active">
-            <div class="animate-controls">
-                <button type="button" id="animateButton" class="animate-button">▶ Animar</button>
-                <label class="animate-speed-label">
-                    Velocidade:
-                    <input type="range" id="animateSpeed" min="1" max="10" value="5">
-                </label>
-                <span id="animateCounter" class="animate-counter"></span>
-                <button type="button" id="physicsButton" class="animate-button">⏸&#xFE0E; Pausar</button>
-                <button type="button" id="resetLayoutButton" class="animate-button">↺ Resetar</button>
-            </div>
-            <div class="graph-wrapper">
-                <div id="naruhodo_graph"></div>
-                <div id="graphLoading" class="graph-loading" aria-live="polite">Carregando grafo…</div>
-                <div class="zoom-controls">
-                    <button type="button" id="zoomInButton" class="zoom-button" aria-label="Aproximar">+</button>
-                    <button type="button" id="zoomOutButton" class="zoom-button" aria-label="Afastar">−</button>
+        <div class="topbar-inner">
+            <a href="#retrospectiva" class="brand">
+                <span class="brand-hanko-mini" aria-hidden="true">10</span>
+                <div>
+                    <div class="brand-title"><span class="b9-slash" aria-hidden="true"></span>NARUHODO!</div>
+                    <div id="corpusSummary" class="brand-sub">RETROSPECTIVA 10 ANOS · 2016–2026</div>
                 </div>
-                <button type="button" id="focusButton" class="focus-button" disabled>◎ Focar</button>
-                <div class="graph-legend" aria-hidden="true">
-                    <span>⬤ tamanho = nº de conexões</span>
-                    <span>clique em um nó para explorar</span>
+            </a>
+
+            <nav class="studio-tabs" aria-label="Navegação principal" role="tablist">
+                <a href="#retrospectiva" class="studio-tab active" data-tab="retrospectiva" role="tab" aria-selected="true">10 Anos</a>
+                <a href="#busca" class="studio-tab" data-tab="busca" role="tab" aria-selected="false">Busca</a>
+                <a href="#grafo" class="studio-tab" data-tab="grafo" role="tab" aria-selected="false">Mapa</a>
+                <a href="#ciencia" class="studio-tab" data-tab="ciencia" role="tab" aria-selected="false">Ciência &amp; Temas</a>
+                <a href="#trilhas" class="studio-tab" data-tab="trilhas" role="tab" aria-selected="false">Trilhas</a>
+                <a href="#metodologia" class="studio-tab" data-tab="metodologia" role="tab" aria-selected="false">Metodologia</a>
+            </nav>
+
+            <div class="topbar-actions">
+                <button type="button" id="topbarKbdSearch" class="btn-kbd-search" aria-label="Abrir busca rápida (Command ou Control K)">⌘K Buscar</button>
+                <button type="button" id="topbarStoriesBtn" class="btn-stories-launch">Stories 9:16</button>
+            </div>
+        </div>
+    </header>
+
+    <main id="studioMain" class="page is-retro">
+        <!-- TAB 0 (DEFAULT): RETROSPECTIVA 10 ANOS -->
+        <section id="view-retrospectiva" class="tab-panel" data-panel="retrospectiva" aria-label="Retrospectiva 10 Anos do Naruhodo">
+            <div id="retroContent"></div>
+        </section>
+
+        <!-- TAB 1: BUSCA NATURAL -->
+        <section id="view-busca" class="tab-panel" data-panel="busca" hidden aria-label="Busca de trechos e referências">
+            <div class="hero">
+                <h2>Encontre um trecho ou referência do Naruhodo</h2>
+                <p class="hero-lead">
+                    Descreva uma ideia que você lembra — mesmo sem saber o termo técnico ou o título do episódio —
+                    para ouvir o segundo exato no áudio e abrir os artigos citados nas notas.
+                </p>
+
+                <form id="searchForm" class="search-form" role="search">
+                    <label for="searchInput" class="sr-only">Pesquisar nos episódios do Naruhodo</label>
+                    <div class="search-row">
+                        <input
+                            id="searchInput"
+                            name="q"
+                            type="search"
+                            placeholder="Ex.: metodologias de mudança de hábitos"
+                            autocomplete="off"
+                            required
+                        >
+                        <select id="modeSelect" aria-label="Modo de busca">
+                            <option value="hybrid" selected>Ideia + palavra exata</option>
+                            <option value="lexical">Apenas palavra exata</option>
+                            <option value="vector">Apenas afinidade temática</option>
+                        </select>
+                        <select id="speakerSelect" aria-label="Filtrar por apresentador">
+                            <option value="">Todos os locutores</option>
+                            <option value="Altay">Altay de Souza</option>
+                            <option value="Ken">Ken Fujioka</option>
+                        </select>
+                        <button type="submit" id="submitBtn" class="btn btn-primary">Pesquisar</button>
+                    </div>
+
+                    <div class="search-subbar">
+                        <div id="speakerPills" class="pill-group" role="group" aria-label="Filtro rápido de locutor">
+                            <span class="subbar-label">Locutor:</span>
+                            <button type="button" class="pill-btn active" data-speaker="" aria-pressed="true">Todos</button>
+                            <button type="button" class="pill-btn" data-speaker="Altay" aria-pressed="false">Altay</button>
+                            <button type="button" class="pill-btn" data-speaker="Ken" aria-pressed="false">Ken</button>
+                        </div>
+
+                        <div class="examples">
+                            <span>Experimente:</span>
+                            <button type="button" class="chip" data-q="metodologias de mudança de hábitos">mudança de hábitos</button>
+                            <button type="button" class="chip" data-q="por que adiamos tarefas importantes">procrastinação</button>
+                            <button type="button" class="chip" data-q="critérios de causalidade de Bradford Hill">Bradford Hill</button>
+                            <button type="button" class="chip" data-q="diferença entre eficiência e eficácia">eficiência e eficácia</button>
+                        </div>
+                    </div>
+                </form>
+
+                <div id="statusBanner" class="status-banner" role="status" aria-live="polite" hidden></div>
+            </div>
+
+            <section id="aiAdvisorBox" class="ai-advisor-box" hidden aria-live="polite"></section>
+
+            <section id="resultsGrid" class="results-grid" hidden>
+                <div class="results-col">
+                    <div class="col-header">
+                        <h3>Trecho do episódio</h3>
+                        <span id="passagesCount" class="count-pill">0</span>
+                    </div>
+                    <div id="passagesList" class="cards"></div>
                 </div>
-            </div>
-            <p class="episodes-note">Episódios em duas partes são mesclados — apenas o número da primeira parte é considerado.</p>
-        </div>
 
-        <div id="nodeInfoTab" class="tab-content">
-            <div id="nodeInfoContent">
-                <p>Clique ou pesquise um nó no grafo para ver suas métricas.</p>
-            </div>
-        </div>
+                <div class="results-col">
+                    <div class="col-header">
+                        <h3>Referência nas notas</h3>
+                        <span id="referencesCount" class="count-pill">0</span>
+                    </div>
+                    <div id="referencesList" class="cards"></div>
+                </div>
+            </section>
+        </section>
 
-        <div id="detailsTab" class="tab-content">
-            <div id="episodeList"></div>
-        </div>
+        <!-- TAB 2: MAPA DE CONEXÕES (3-MODE EXPLORER) -->
+        <section id="view-grafo" class="tab-panel" data-panel="grafo" hidden aria-label="Mapa de Conexões entre Episódios">
+            <div class="studio-toolbar graph-toolbar-v2">
+                <div class="toolbar-group graph-mode-switcher" role="group" aria-label="Modo de visualização do mapa">
+                    <button type="button" class="graph-mode-btn active" data-graph-mode="constellation" aria-pressed="true">Constelação</button>
+                    <button type="button" class="graph-mode-btn" data-graph-mode="timeline" aria-pressed="false">Linha do Tempo</button>
+                    <button type="button" class="graph-mode-btn" data-graph-mode="ego" aria-pressed="false">Foco no Episódio</button>
+                </div>
 
-        <div id="rankingTab" class="tab-content">
-            <div class="ranking-controls" style="justify-content: space-between">
-                <label class="ranking-sort-label">
-                    Ordenar por:
-                    <select id="rankingSort">
-                        <option value="degree">Centralidade (total)</option>
-                        <option value="inDegree">Centralidade de entrada (citações recebidas)</option>
-                        <option value="outDegree">Centralidade de saída (citações feitas)</option>
-                        <option value="pagerank">PageRank (influência na rede)</option>
-                        <option value="betweenness">Betweenness (ponte entre grupos)</option>
+                <div class="toolbar-group">
+                    <input id="graphSearchInput" type="search" placeholder="Ir para episódio (#363 ou tema)..." aria-label="Buscar episódio no mapa">
+                    <button type="button" id="graphSearchBtn" class="btn btn-primary btn-sm">Ir</button>
+                    <button type="button" id="graphResetBtn" class="btn btn-secondary btn-sm">Resetar</button>
+                </div>
+
+                <div class="toolbar-group">
+                    <select id="graphBackboneFilter" aria-label="Filtro de episódios exibidos">
+                        <option value="all">Mostrar: Todos os episódios</option>
+                        <option value="hubs5" selected>Principais (5+ conexões)</option>
+                        <option value="top40">Top 40 mais citados</option>
                     </select>
-                </label>
-                <input type="text" id="rankingSearch" class="ranking-search"
-                    placeholder="Filtrar por número ou título…">
-                <button type="button" id="exportCsvButton" class="export-csv-button">↓ Exportar CSV</button>
+                    <select id="graphColorMode" aria-label="Colorir episódios por">
+                        <option value="topic" selected>Cor: Por assunto</option>
+                        <option value="year">Cor: Por ano (2016–2026)</option>
+                    </select>
+                    <select id="graphEgoHops" aria-label="Alcance das conexões" hidden>
+                        <option value="1" selected>Conexões diretas</option>
+                        <option value="2">Até 2 conexões</option>
+                    </select>
+                </div>
+
+                <div class="toolbar-group layer-toggles" role="group" aria-label="Tipos de conexão">
+                    <label class="layer-toggle">
+                        <input type="checkbox" id="layerToggleCitations" checked>
+                        <span class="swatch swatch-solid"></span>
+                        <span>Citações</span>
+                        <span id="layerCountCitations" class="count-pill">0</span>
+                    </label>
+                    <label class="layer-toggle">
+                        <input type="checkbox" id="layerToggleBridges" checked>
+                        <span class="swatch swatch-dashed"></span>
+                        <span>Temas irmãos</span>
+                        <span id="layerCountBridges" class="count-pill">0</span>
+                    </label>
+                    <label class="layer-toggle">
+                        <input type="checkbox" id="layerToggleCocitations" checked>
+                        <span class="swatch swatch-dotted"></span>
+                        <span>Mesmo estudo</span>
+                        <span id="layerCountCocitations" class="count-pill">0</span>
+                    </label>
+                    <label class="layer-toggle" title="Mostrar todas as linhas de citação mesmo sem passar o mouse">
+                        <input type="checkbox" id="graphShowBgEdges">
+                        <span>Mostrar linhas</span>
+                    </label>
+                </div>
+
+                <div class="toolbar-group">
+                    <select id="graphAuditFilter" aria-label="Filtrar origem das citações">
+                        <option value="all">Origem: Todas</option>
+                        <option value="verified">Confirmadas</option>
+                        <option value="discovered">Descobertas no áudio</option>
+                        <option value="unverified">Não confirmadas</option>
+                    </select>
+                    <a id="graphOriginalLink" href="grafo.html" class="btn btn-ghost btn-sm">Mapa original ↗</a>
+                </div>
             </div>
-            <div id="rankingList"></div>
 
-            <dl class="metrics-glossary">
-                <dt>Centralidade (grau total)</dt>
-                <dd>Número total de conexões do episódio — soma de citações recebidas e feitas. Indica o episódio mais
-                    "movimentado" da rede. <a href="https://pt.wikipedia.org/wiki/Centralidade_de_grau"
-                        target="_blank">Wikipedia</a></dd>
+            <div id="graphStatusBanner" class="status-banner" hidden></div>
 
-                <dt>Centralidade de entrada</dt>
-                <dd>Quantos outros episódios citam este. Alta entrada = episódio frequentemente referenciado, um
-                    "clássico" da rede. <a href="https://pt.wikipedia.org/wiki/Centralidade_de_grau"
-                        target="_blank">Wikipedia</a></dd>
+            <div class="graph-studio-layout">
+                <div class="graph-canvas-card graph-canvas-dark">
+                    <div id="graphTimelineRuler" class="graph-timeline-ruler" hidden aria-hidden="true"></div>
+                    <div id="graphEgoHeaders" class="graph-ego-headers" hidden aria-hidden="true">
+                        <span>← Citado por (posteriores)</span>
+                        <span>Episódio em foco</span>
+                        <span>Citou (anteriores) →</span>
+                    </div>
+                    <div id="auditedGraphCanvas" class="graph-canvas"></div>
+                    <div class="graph-hud-controls" role="group" aria-label="Controles de câmera do grafo">
+                        <button type="button" id="graphZoomInBtn" class="graph-hud-btn" aria-label="Aumentar zoom">+</button>
+                        <button type="button" id="graphZoomOutBtn" class="graph-hud-btn" aria-label="Diminuir zoom">−</button>
+                        <button type="button" id="graphFitBtn" class="graph-hud-btn" aria-label="Ajustar à tela">↺</button>
+                    </div>
+                    <div id="graphHudLegend" class="graph-hud-legend" aria-label="Legenda interativa">
+                        <span><i style="background:#60a5fa"></i>Citou (→)</span>
+                        <span><i style="background:#fbbf24"></i>Citado por (←)</span>
+                        <span><i style="background:#34d399"></i>Descoberta no áudio</span>
+                        <span><i style="background:#c084fc"></i>Tema irmão</span>
+                        <span><i style="background:#2dd4bf"></i>Mesmo estudo</span>
+                    </div>
+                </div>
+                <aside id="graphInspector" class="graph-inspector"></aside>
+            </div>
+        </section>
 
-                <dt>Centralidade de saída</dt>
-                <dd>Quantos episódios este cita. Alta saída = episódio que referencia muito outros, um "compilado" de
-                    referências. <a href="https://pt.wikipedia.org/wiki/Centralidade_de_grau"
-                        target="_blank">Wikipedia</a></dd>
+        <!-- TAB 3: MAPA DE TEMAS -->
+        <section id="view-atlas" class="tab-panel" data-panel="atlas" hidden aria-label="Mapa de Temas dos Episódios">
+            <div class="studio-toolbar">
+                <form id="atlasQueryForm" class="toolbar-group" style="flex:1">
+                    <input id="atlasQueryInput" type="search" placeholder="Destacar episódios por tema ou pergunta no mapa..." style="flex:1;min-width:220px">
+                    <button type="submit" class="btn btn-primary btn-sm">Destacar</button>
+                    <button type="button" id="atlasClearQueryBtn" class="btn btn-secondary btn-sm">Limpar</button>
+                </form>
+                <div class="toolbar-group">
+                    <button type="button" id="atlasResetZoomBtn" class="btn btn-secondary btn-sm">Resetar zoom</button>
+                    <button type="button" id="atlasRefreshBtn" class="btn btn-ghost btn-sm">Atualizar</button>
+                    <a href="#ciencia" class="btn btn-secondary btn-sm">← Ciência &amp; Temas</a>
+                </div>
+            </div>
+            <div id="atlasContent"></div>
+        </section>
 
-                <dt>PageRank</dt>
-                <dd>Mede a influência do episódio ponderando pela importância de quem o cita — ser citado por um
-                    episódio muito citado vale mais do que ser citado por um isolado. Originalmente o algoritmo do
-                    Google. <a href="https://pt.wikipedia.org/wiki/PageRank" target="_blank">Wikipedia</a></dd>
+        <!-- TAB 4: CIÊNCIA & TEMAS -->
+        <section id="view-ciencia" class="tab-panel" data-panel="ciencia" hidden aria-label="Ciência, Conversa e Ideias Recorrentes">
+            <div class="section-header-bar">
+                <div>
+                    <h2>Ciência, Conversa &amp; Ideias Recorrentes</h2>
+                    <p class="muted-sm">Estudos citados nos episódios, 10 anos de conversa entre Ken e Altay, conceitos favoritos e mapa de temas.</p>
+                </div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+                    <a href="#atlas" class="btn btn-primary btn-sm">Abrir Mapa de Temas →</a>
+                    <button type="button" id="scienceRefreshBtn" class="btn btn-secondary btn-sm">Atualizar</button>
+                </div>
+            </div>
 
-                <dt>Betweenness Centrality</dt>
-                <dd>Frequência com que o episódio aparece nos menores caminhos entre todos os outros pares de episódios.
-                    Alto betweenness = "ponte" entre grupos temáticos; removê-lo fragmentaria a rede. <a
-                        href="https://pt.wikipedia.org/wiki/Intermedia%C3%A7%C3%A3o" target="_blank">Wikipedia</a></dd>
+            <div class="studio-stack">
+                <section>
+                    <h3 class="section-heading">1. A Ciência por Trás dos Episódios</h3>
+                    <div id="scienceStatsSection"></div>
+                </section>
 
-            </dl>
+                <section>
+                    <h3 class="section-heading">2. Dinâmica Ken &amp; Altay (10 anos)</h3>
+                    <div id="speakerDynamicsSection"></div>
+                </section>
+
+                <section>
+                    <h3 class="section-heading">3. Ideias que Atravessam a Década</h3>
+                    <div id="conceptLifelinesSection"></div>
+                </section>
+            </div>
+        </section>
+
+        <!-- TAB 5: TRILHAS DE ESTUDO -->
+        <section id="view-trilhas" class="tab-panel" data-panel="trilhas" hidden aria-label="Trilhas de Estudo">
+            <div class="hero">
+                <h2>Monte uma Trilha de Estudo com Áudio em Sequência</h2>
+                <p class="hero-lead">
+                    Digite um tema que você quer entender melhor. Selecionamos trechos de 2–3 minutos em episódios diferentes,
+                    ordenados do básico ao aprofundamento, junto com a lista de leitura citada nas notas.
+                </p>
+
+                <form id="trilhaForm" class="search-form">
+                    <div class="search-row">
+                        <input
+                            id="trilhaInput"
+                            type="search"
+                            placeholder="Ex.: método científico, causalidade e viés de confirmação"
+                            autocomplete="off"
+                            required
+                        >
+                        <select id="trilhaMaxClips" aria-label="Quantidade máxima de trechos">
+                            <option value="4">4 trechos (~10 min)</option>
+                            <option value="6" selected>6 trechos (~15 min)</option>
+                            <option value="8">8 trechos (~20 min)</option>
+                        </select>
+                        <button type="submit" class="btn btn-primary">Gerar trilha</button>
+                    </div>
+                    <div class="examples">
+                        <span>Trilhas sugeridas:</span>
+                        <button type="button" class="chip" data-topic="mudança de hábitos e procrastinação">mudança de hábitos e procrastinação</button>
+                        <button type="button" class="chip" data-topic="método científico e causalidade">método científico e causalidade</button>
+                        <button type="button" class="chip" data-topic="teorema de bayes e tomada de decisão">teorema de Bayes e decisão</button>
+                        <button type="button" class="chip" data-topic="eficiência eficácia e produtividade">eficiência e eficácia</button>
+                    </div>
+                </form>
+
+                <div id="trilhaStatus" class="status-banner" hidden></div>
+            </div>
+
+            <div id="trilhaResults"></div>
+        </section>
+
+        <!-- TAB 6: METODOLOGIA -->
+        <section id="view-metodologia" class="tab-panel" data-panel="metodologia" hidden aria-label="Metodologia do projeto">
+            <div id="methodologyContent"></div>
+        </section>
+
+        <!-- SHARED REVERSE WORK LOOKUP MODAL -->
+        <section id="workModal" class="work-panel" hidden aria-live="polite">
+            <div class="work-panel-header">
+                <h2 id="workPanelTitle">Episódios que listam esta referência</h2>
+                <button type="button" id="closeWorkBtn" class="btn-icon" aria-label="Fechar lista">✕</button>
+            </div>
+            <div id="workMetaBox"></div>
+            <ul id="workEpisodesList" class="work-list"></ul>
+        </section>
+    </main>
+
+    <!-- SHARED EPISODE DETAIL DRAWER -->
+    <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+    <aside id="episodeDrawer" class="episode-drawer" hidden aria-label="Detalhes do episódio">
+        <div class="drawer-header">
+            <h2 id="drawerTitle">Episódio</h2>
+            <button type="button" id="closeDrawerBtn" class="btn-icon" aria-label="Fechar painel">✕</button>
         </div>
+        <div id="drawerBody" class="drawer-body"></div>
+    </aside>
+
+    <!-- 9:16 INTERACTIVE WRAPPED STORIES OVERLAY -->
+    <div id="storiesOverlay" class="stories-overlay" hidden role="dialog" aria-modal="true" aria-label="Naruhodo 10 Anos — Modo Stories">
+        <div id="storyDevice" class="story-device theme-paper"></div>
     </div>
 
+    <!-- SINGLE PERSISTENT FLOATING AUDIO DOCK (REVEAL-ON-PLAY, ±15s + SPEED) -->
+    <section id="studioPlayer" class="player-dock" hidden aria-label="Reprodutor de áudio persistente">
+        <div class="player-inner">
+            <div class="player-meta">
+                <span id="playerCoverSlot" class="player-cover-slot" hidden></span>
+                <button type="button" id="playerBack15Btn" class="btn-player-ctrl" aria-label="Voltar 15 segundos">-15s</button>
+                <button type="button" id="playerFwd15Btn" class="btn-player-ctrl" aria-label="Avançar 15 segundos">+15s</button>
+                <strong id="playerTitle">Trecho selecionado</strong>
+                <span id="playerSpeaker" class="badge badge-speaker" hidden></span>
+                <span id="playerWindow" class="badge"></span>
+                <span id="playerQueueMeta" class="badge badge-step" hidden></span>
+                <button type="button" id="playerPrevBtn" class="btn-player-ctrl" hidden aria-label="Trecho anterior na trilha">⏮</button>
+                <button type="button" id="playerNextBtn" class="btn-player-ctrl" hidden aria-label="Próximo trecho na trilha">⏭</button>
+                <button type="button" id="playerSpeedBtn" class="btn-player-ctrl" aria-label="Alterar velocidade de reprodução">1.0×</button>
+                <label id="playerAutoAdvanceWrap" class="player-auto-toggle" hidden>
+                    <input type="checkbox" id="playerAutoAdvance" checked>
+                    <span>Auto-avançar</span>
+                </label>
+                <button type="button" id="closePlayerBtn" class="btn-icon player-close" aria-label="Fechar reprodutor">×</button>
+            </div>
+            <audio id="audioPlayer" controls preload="metadata"></audio>
+            <div id="playerHint" class="player-hint"></div>
+        </div>
+    </section>
 
-    <script type="module" src="/script.js"></script>
+    <footer class="footer">
+        <div class="colophon-inner">
+            <div>
+                <p class="colophon-title">Homenagem independente aos 10 anos de Ken Fujioka &amp; Altay de Souza (Naruhodo! / B9).</p>
+                <p class="colophon-text">
+                    Construído sobre o <a id="footerGraphLink" href="grafo.html">mapa original</a> de
+                    <a href="https://github.com/PatrickNatan/naruhodo_graph" target="_blank" rel="noopener">Patrick Natan</a>,
+                    expandido com os 487 episódios transcritos, busca no áudio por segundo exato, checagem cruzada das citações e levantamento dos estudos citados.
+                </p>
+            </div>
+            <div class="retro-cta-row">
+                <a href="#metodologia" class="btn-zine btn-zine-ink" style="min-height:42px">Ler metodologia →</a>
+                <a id="graphNavLink" href="grafo.html" class="btn-zine btn-zine-ink" style="min-height:42px">Mapa original</a>
+                <button type="button" id="footerStoriesBtn" class="btn-zine btn-zine-primary" style="min-height:42px">Abrir Stories (9:16)</button>
+            </div>
+        </div>
+    </footer>
+
+    <script type="module" src="/search.js"></script>
 </body>
-
 </html>
