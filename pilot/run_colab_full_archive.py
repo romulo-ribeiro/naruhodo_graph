@@ -142,6 +142,7 @@ class ColabShard:
         pool: WorkPool,
         stop_event: threading.Event,
         wave_size: int,
+        allow_interviews: bool = False,
         poll_seconds: int = 45,
         max_vm_restarts: int = 12,
     ) -> None:
@@ -155,6 +156,7 @@ class ColabShard:
         self.pool = pool
         self.stop_event = stop_event
         self.wave_size = wave_size
+        self.allow_interviews = allow_interviews
         self.poll_seconds = poll_seconds
         self.max_vm_restarts = max_vm_restarts
         self.session_active = False
@@ -296,6 +298,7 @@ class ColabShard:
         """Run one wave on the already-warm VM. Returns {fid: error} for any failed items."""
         id_args = ", ".join(f'"{fid}"' for fid in wave_ids)
         log_remote = f"/content/wave_{wave_num}.log"
+        allow_interviews_arg = '\n    "--allow-interviews",' if self.allow_interviews else ""
         launch_code = f"""
 import os, subprocess, sys
 os.makedirs("/content/out", exist_ok=True)
@@ -312,7 +315,7 @@ cmd = [
     "--batch-size", "{self.batch_size}",
     "--prefetch", "{max(6, self.workers * 2)}",
     "--delete-media-after",
-    "--diarize",
+    "--diarize",{allow_interviews_arg}
 ]
 p = subprocess.Popen(
     cmd,
@@ -456,6 +459,11 @@ def main() -> int:
     parser.add_argument("--g4-wave-size", type=int, default=48)
     parser.add_argument("--l4-wave-size", type=int, default=20)
     parser.add_argument("--skip-g4", action="store_true")
+    parser.add_argument(
+        "--allow-interviews",
+        action="store_true",
+        help="Allow interview catalog rows (e.g. data/catalog_interviews.json) instead of rejecting them",
+    )
     parser.add_argument("--poll-seconds", type=int, default=45)
     args = parser.parse_args()
 
@@ -497,6 +505,7 @@ def main() -> int:
             pool=pool,
             stop_event=stop_event,
             wave_size=args.g4_wave_size,
+            allow_interviews=args.allow_interviews,
             poll_seconds=30,
         )
         shards.append(g4_shard)
@@ -528,6 +537,7 @@ def main() -> int:
                 pool=pool,
                 stop_event=stop_event,
                 wave_size=args.l4_wave_size,
+                allow_interviews=args.allow_interviews,
                 poll_seconds=args.poll_seconds,
             )
             shards.append(sh)

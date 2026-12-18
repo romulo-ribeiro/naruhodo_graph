@@ -397,6 +397,7 @@ def create_app(
             "atlas": store.has_file("atlas_episodes.json"),
             "topics_over_time": store.has_file("topics_over_time.json"),
             "related_episodes": has_related_full or has_related_pilot,
+            "interviews": store.has_file("interviews.json"),
         }
         return {
             **base,
@@ -984,6 +985,26 @@ def create_app(
             "by_year": doc.get("by_year") or [],
             "catchphrases": catchphrases_out,
         }
+
+    @app.get("/api/interviews")
+    def interviews() -> dict:
+        doc = store.load_json("interviews.json")
+        if doc is None:
+            return {
+                "available": False,
+                "reason": "Catálogo de entrevistas (interviews.json) ainda não gerado.",
+                "summary": None,
+                "interviews": [],
+            }
+        rows: list[dict] = []
+        for row in doc.get("interviews") or []:
+            item = dict(row)
+            if not item.get("media_url") and item.get("raw_enclosure_url"):
+                item["media_url"] = direct_media_url(str(item["raw_enclosure_url"]))
+            elif item.get("media_url"):
+                item["media_url"] = direct_media_url(str(item["media_url"]))
+            rows.append(item)
+        return {"available": True, **doc, "interviews": rows}
 
     @app.get("/api/lifelines")
     def lifelines() -> dict:

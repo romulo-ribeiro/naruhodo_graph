@@ -79,6 +79,7 @@ def main() -> None:
         ("/api/lifelines", "lifelines.json"),
         ("/api/graph/layers", "graph_layers.json"),
         ("/api/atlas", "atlas.json"),
+        ("/api/interviews", "interviews.json"),
     ]
     core_payloads: dict[str, Any] = {}
     for route, filename in core_routes:

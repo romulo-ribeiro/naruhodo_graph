@@ -203,6 +203,7 @@ def test_graceful_degradation_when_track_layers_absent(tmp_path: Path):
         "dynamics",
         "atlas",
         "related_episodes",
+        "interviews",
     ):
         assert h["layers"][key] is False
 
@@ -450,6 +451,24 @@ def test_populated_layers_recording_graph_atlas_science_dynamics_lifelines(tmp_p
         data_dir / "topics_over_time.json",
         {"years": [2018, 2022], "series": [{"label": "Hábitos", "counts": [5, 12]}]},
     )
+    _write_json(
+        data_dir / "interviews.json",
+        {
+            "summary": {"total": 1, "total_hours": 1.5, "by_year": [{"year": 2023, "count": 1, "hours": 1.5}]},
+            "interviews": [
+                {
+                    "file_id": "entrevista-01",
+                    "number": 1,
+                    "title": "Naruhodo Entrevista #01 - Nina da Hora",
+                    "guest": "Nina da Hora",
+                    "pub_date": "2023-09-11",
+                    "duration_sec": 4717,
+                    "media_url": "https://cdn.simplecast.com/audio/entrevista-01.mp3",
+                }
+            ],
+        },
+    )
+
     engine = SearchEngine(db_path, embedder=emb, speaker_map_path=data_dir / "speaker_map.json")
     app = create_app(engine=engine, data_dir=data_dir, public_data_dir=public_data_dir)
     client = TestClient(app)
