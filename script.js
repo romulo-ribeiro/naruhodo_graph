@@ -516,8 +516,9 @@ async function initGraph() {
   const loadingEl = document.getElementById("graphLoading");
   if (loadingEl) loadingEl.style.display = "none";
 
-  // Restaurar seleção da URL (?ep=NNN)
-  const epParam = new URLSearchParams(location.search).get("ep");
+  // Restaurar seleção da URL (?episodio=NNN ou ?ep=NNN)
+  const urlParams = new URLSearchParams(location.search);
+  const epParam = urlParams.get("episodio") || urlParams.get("ep");
   if (epParam && graph.hasNode(epParam)) {
     highlightNode(epParam);
     document.getElementById("EpNumber").value = epParam;
