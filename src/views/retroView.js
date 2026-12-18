@@ -58,21 +58,21 @@ function buildConstellationSvg(layers, br) {
     .map(([x, y, r, c]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${c}" opacity="0.22"/>`)
     .join("");
 
+  const idA = br?.nodeA || "83";
+  const idB = br?.nodeB || "123";
   const edges = [
-    { key: "cit", x1: 145, y1: 148, x2: 382, y2: 96, stroke: "#60a5fa", dash: "" },
-    { key: "cit", x1: 382, y1: 96, x2: 632, y2: 148, stroke: "#60a5fa", dash: "" },
-    { key: "aud", x1: 382, y1: 96, x2: 404, y2: 222, stroke: "#34d399", dash: "" },
-    { key: "coc", x1: 145, y1: 148, x2: 196, y2: 288, stroke: "#fbbf24", dash: 'stroke-dasharray="3 5"' },
-    { key: "brg", x1: 196, y1: 288, x2: 608, y2: 288, stroke: "#c084fc", dash: 'stroke-dasharray="8 6"' },
+    { key: "cit", from: "363", to: "155", x1: 145, y1: 148, x2: 382, y2: 96, stroke: "#60a5fa", dash: "" },
+    { key: "cit", from: "155", to: "450", x1: 382, y1: 96, x2: 632, y2: 148, stroke: "#60a5fa", dash: "" },
+    { key: "aud", from: "155", to: "467", x1: 382, y1: 96, x2: 404, y2: 222, stroke: "#34d399", dash: "" },
+    { key: "coc", from: "363", to: idA, x1: 145, y1: 148, x2: 196, y2: 288, stroke: "#fbbf24", dash: 'stroke-dasharray="3 5"' },
+    { key: "brg", from: idA, to: idB, x1: 196, y1: 288, x2: 608, y2: 288, stroke: "#c084fc", dash: 'stroke-dasharray="8 6"' },
   ];
   const edgeMarkup = edges
     .filter((e) => layers[e.key])
-    .map((e) => `<line x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}" stroke="${e.stroke}" stroke-width="2.5" ${e.dash} opacity="0.92"/>`)
+    .map((e) => `<line data-edge-from="${escapeHtml(e.from)}" data-edge-to="${escapeHtml(e.to)}" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}" stroke="${e.stroke}" stroke-width="2.5" ${e.dash} opacity="0.92"/>`)
     .join("");
 
   const clip = (s) => (String(s || "").length > 24 ? `${String(s).slice(0, 23).trimEnd()}…` : String(s || ""));
-  const idA = br?.nodeA || "83";
-  const idB = br?.nodeB || "123";
   const lblA = `#${idA} · ${clip(br?.titleA || "O que são sonhos?")}`;
   const lblB = `#${idB} · ${clip(br?.titleB || "Como funciona o sono?")}`;
 
@@ -87,7 +87,7 @@ function buildConstellationSvg(layers, br) {
   const nodeMarkup = nodes
     .map(
       (n) => `
-      <g class="constellation-node" data-node-id="${n.id}" tabindex="0" role="button" aria-label="Abrir episódio ${escapeHtml(n.lbl)}">
+      <g class="constellation-node" data-node-id="${n.id}" data-base-x="${n.x}" data-base-y="${n.y}" tabindex="0" role="button" aria-label="Abrir episódio ${escapeHtml(n.lbl)}">
         <circle cx="${n.x}" cy="${n.y}" r="${n.r + 8}" fill="${n.fill}" opacity="0.16"/>
         <circle cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${n.fill}" stroke="#0f1115" stroke-width="2"/>
         <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" fill="#0f1115" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">#${n.id}</text>
@@ -119,10 +119,322 @@ export class RetroView {
     this.interviewYear = "all";
     this.interviewField = "all";
     this.interviewShowAll = false;
+    this.track = (window.location.hash || "").startsWith("#retro-entrevistas") ? "interviews" : "theme";
+    this._onHashChange = () => {
+      const hash = window.location.hash || "";
+      let next = null;
+      if (hash.startsWith("#retro-entrevistas")) next = "interviews";
+      else if (hash === "#retrospectiva" || hash === "#retro-prologo" || hash.startsWith("#retro-ch")) next = "theme";
+      if (next && next !== this.track) {
+        this.track = next;
+        this._render();
+      }
+    };
+    window.addEventListener("hashchange", this._onHashChange);
 
     this._render();
     this._hydrateLiveData();
     onCoversReady(() => this._render());
+  }
+
+  _setTrack(track, { updateHash = true, scroll = true } = {}) {
+    const next = track === "interviews" ? "interviews" : "theme";
+    this.track = next;
+    if (updateHash) {
+      const hash = next === "interviews" ? "#retro-entrevistas" : "#retrospectiva";
+      if (window.location.hash !== hash) {
+        window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash}`);
+      }
+    }
+    this._render();
+    if (scroll) {
+      const rect = this.container?.getBoundingClientRect();
+      const top = rect ? rect.top + window.scrollY : 0;
+      window.scrollTo({ top: Math.max(0, top - 72), behavior: "smooth" });
+    }
+  }
+
+  _renderSeriesSwitcher() {
+    const d = this.liveData;
+    const isum = this.interviewData?.summary || DEFAULT_INTERVIEW_SUMMARY;
+    const itotal = Number(isum.total ?? 82);
+    const ihours = Number(isum.total_hours ?? 131.7);
+    const first = this._interviewMonthYear(isum.first_date) || "set/2023";
+    const themeActive = this.track !== "interviews";
+    const interviewActive = this.track === "interviews";
+    return `
+      <nav class="series-switcher" aria-label="Séries do Naruhodo">
+        <div class="series-switcher-inner">
+          <button type="button" class="series-switch-tab ${themeActive ? "is-active" : ""}" data-retro-track="theme" aria-pressed="${themeActive}">
+            <span class="series-switch-kicker">SÉRIE PRINCIPAL</span>
+            <span class="series-switch-title">Episódios temáticos</span>
+            <span class="series-switch-meta">${d.episodes} episódios · ${d.hours}h · 2016–2026</span>
+          </button>
+          <button type="button" class="series-switch-tab series-switch-tab-interviews ${interviewActive ? "is-active" : ""}" data-retro-track="interviews" aria-pressed="${interviewActive}">
+            <span class="series-switch-kicker">SÉRIE PARALELA</span>
+            <span class="series-switch-title">Naruhodo Entrevista</span>
+            <span class="series-switch-meta">${itotal} convidados · ${ihours}h · desde ${escapeHtml(first)}</span>
+          </button>
+        </div>
+      </nav>`;
+  }
+
+  _renderThemeBridge() {
+    const isum = this.interviewData?.summary || DEFAULT_INTERVIEW_SUMMARY;
+    const total = Number(isum.total ?? 82);
+    const hours = Number(isum.total_hours ?? 131.7);
+    const first = this._interviewMonthYear(isum.first_date) || "set/2023";
+    return `
+      <section id="retro-serie-entrevista" class="retro-band retro-band-series-bridge" aria-label="Série paralela Naruhodo Entrevista">
+        <div class="retro-inner">
+          <article class="series-bridge-card">
+            <div>
+              <p class="retro-kicker kicker-lime">SÉRIE PARALELA · NARUHODO ENTREVISTA</p>
+              <h2 class="series-bridge-title">${total} convidados, ${hours}h: o outro microfone da década</h2>
+              <p class="series-bridge-body">
+                Desde ${escapeHtml(first)}, o Naruhodo abriu uma segunda bancada para conversas com cientistas brasileiros e brasileiras.
+                A série paralela fica fora das métricas dos ${this.liveData.episodes} episódios temáticos — com convidado, área, bio,
+                capa oficial, mapa de áreas e áudio direto do feed.
+              </p>
+            </div>
+            <div class="series-bridge-actions">
+              <button type="button" class="btn-zine btn-zine-primary" data-retro-track="interviews">Explorar Naruhodo Entrevista →</button>
+              <span class="series-bridge-meta">${total} episódios · ${hours}h · desde ${escapeHtml(first)}</span>
+            </div>
+          </article>
+        </div>
+      </section>`;
+  }
+
+  _stopForceAnimations() {
+    if (this._forceRaf) {
+      cancelAnimationFrame(this._forceRaf);
+      this._forceRaf = null;
+    }
+  }
+
+  _startForceAnimations() {
+    this._stopForceAnimations();
+    if (typeof window === "undefined" || !window.requestAnimationFrame) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const fieldGuests = this.container.querySelectorAll(".field-map-svg .field-guest");
+    if (fieldGuests.length) {
+      this._forceRaf = this._animateFieldMap([...fieldGuests]);
+      return;
+    }
+    const constellation = this.container.querySelector(".constellation-svg");
+    if (constellation) {
+      this._forceRaf = this._animateConstellation(constellation);
+    }
+  }
+
+  _animateFieldMap(elements) {
+    const nodes = elements.map((el, index) => {
+      const field = el.dataset.field || "outros";
+      const L = INTERVIEW_FIELD_LAYOUT[field] || INTERVIEW_FIELD_LAYOUT.outros;
+      const baseX = Number(el.dataset.baseX || 0);
+      const baseY = Number(el.dataset.baseY || 0);
+      return {
+        el,
+        baseX,
+        baseY,
+        x: baseX,
+        y: baseY,
+        vx: 0,
+        vy: 0,
+        cx: L.cx,
+        cy: L.cy,
+        phase: index * 1.618,
+      };
+    });
+    const count = nodes.length;
+    const fx = new Float32Array(count);
+    const fy = new Float32Array(count);
+    let last = 0;
+    const tick = (now) => {
+      this._forceRaf = requestAnimationFrame(tick);
+      if (document.hidden || this.container?.offsetParent === null) {
+        last = now;
+        return;
+      }
+      if (!last) last = now;
+      const dt = Math.min(2.2, Math.max(0.4, (now - last) / 16.667));
+      last = now;
+      const t = now * 0.001;
+      fx.fill(0);
+      fy.fill(0);
+
+      for (let i = 0; i < count; i++) {
+        const p = nodes[i];
+        // Gentle attraction toward the cluster's base position + small ambient drift.
+        fx[i] += (p.baseX - p.x) * 0.006 + Math.sin(t * 0.55 + p.phase) * 0.015;
+        fy[i] += (p.baseY - p.y) * 0.006 + Math.cos(t * 0.48 + p.phase * 1.3) * 0.015;
+        // A tiny pull toward the cluster center keeps each field cohesive.
+        fx[i] += (p.cx - p.x) * 0.00025;
+        fy[i] += (p.cy - p.y) * 0.00025;
+      }
+
+      const minD = 36;
+      const minD2 = minD * minD;
+      for (let i = 0; i < count; i++) {
+        const a = nodes[i];
+        for (let j = i + 1; j < count; j++) {
+          const b = nodes[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 0.01 && d2 < minD2) {
+            const d = Math.sqrt(d2);
+            const push = ((minD - d) / minD) * 0.16;
+            const ux = dx / d;
+            const uy = dy / d;
+            fx[i] -= ux * push;
+            fy[i] -= uy * push;
+            fx[j] += ux * push;
+            fy[j] += uy * push;
+          }
+        }
+      }
+
+      const damp = Math.pow(0.88, dt);
+      for (let i = 0; i < count; i++) {
+        const p = nodes[i];
+        p.vx = (p.vx + fx[i] * dt) * damp;
+        p.vy = (p.vy + fy[i] * dt) * damp;
+        const speed = Math.hypot(p.vx, p.vy);
+        if (speed > 0.42) {
+          p.vx = (p.vx / speed) * 0.42;
+          p.vy = (p.vy / speed) * 0.42;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        const dx = p.x - p.baseX;
+        const dy = p.y - p.baseY;
+        const drift = Math.hypot(dx, dy);
+        const maxDrift = 10;
+        if (drift > maxDrift) {
+          const scale = maxDrift / drift;
+          p.x = p.baseX + dx * scale;
+          p.y = p.baseY + dy * scale;
+          p.vx *= 0.6;
+          p.vy *= 0.6;
+        }
+        p.el.setAttribute("transform", `translate(${(p.x - p.baseX).toFixed(2)} ${(p.y - p.baseY).toFixed(2)})`);
+      }
+    };
+    return requestAnimationFrame(tick);
+  }
+
+  _animateConstellation(svg) {
+    const nodeEls = [...svg.querySelectorAll(".constellation-node")];
+    if (!nodeEls.length) return null;
+    const nodesById = new Map();
+    const nodes = nodeEls.map((el, index) => {
+      const circles = el.querySelectorAll("circle");
+      const circle = circles[1] || circles[0];
+      const baseX = Number(el.dataset.baseX || circle?.getAttribute("cx") || 0);
+      const baseY = Number(el.dataset.baseY || circle?.getAttribute("cy") || 0);
+      const node = {
+        el,
+        id: el.dataset.nodeId,
+        baseX,
+        baseY,
+        x: baseX,
+        y: baseY,
+        vx: 0,
+        vy: 0,
+        phase: index * 1.73,
+      };
+      nodesById.set(node.id, node);
+      return node;
+    });
+    const edges = [...svg.querySelectorAll("line[data-edge-from]")]
+      .map((el) => ({
+        el,
+        a: nodesById.get(el.dataset.edgeFrom),
+        b: nodesById.get(el.dataset.edgeTo),
+      }))
+      .filter((e) => e.a && e.b);
+    const count = nodes.length;
+    const fx = new Float32Array(count);
+    const fy = new Float32Array(count);
+    let last = 0;
+    const tick = (now) => {
+      this._forceRaf = requestAnimationFrame(tick);
+      if (document.hidden || this.container?.offsetParent === null) {
+        last = now;
+        return;
+      }
+      if (!last) last = now;
+      const dt = Math.min(2.2, Math.max(0.4, (now - last) / 16.667));
+      last = now;
+      const t = now * 0.001;
+      fx.fill(0);
+      fy.fill(0);
+
+      for (let i = 0; i < count; i++) {
+        const p = nodes[i];
+        fx[i] += (p.baseX - p.x) * 0.009 + Math.sin(t * 0.5 + p.phase) * 0.025;
+        fy[i] += (p.baseY - p.y) * 0.009 + Math.cos(t * 0.43 + p.phase * 1.4) * 0.025;
+      }
+      const minD = 70;
+      const minD2 = minD * minD;
+      for (let i = 0; i < count; i++) {
+        const a = nodes[i];
+        for (let j = i + 1; j < count; j++) {
+          const b = nodes[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 0.01 && d2 < minD2) {
+            const d = Math.sqrt(d2);
+            const push = ((minD - d) / minD) * 0.18;
+            const ux = dx / d;
+            const uy = dy / d;
+            fx[i] -= ux * push;
+            fy[i] -= uy * push;
+            fx[j] += ux * push;
+            fy[j] += uy * push;
+          }
+        }
+      }
+      const damp = Math.pow(0.9, dt);
+      for (let i = 0; i < count; i++) {
+        const p = nodes[i];
+        p.vx = (p.vx + fx[i] * dt) * damp;
+        p.vy = (p.vy + fy[i] * dt) * damp;
+        const speed = Math.hypot(p.vx, p.vy);
+        if (speed > 0.55) {
+          p.vx = (p.vx / speed) * 0.55;
+          p.vy = (p.vy / speed) * 0.55;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        const dx = p.x - p.baseX;
+        const dy = p.y - p.baseY;
+        const drift = Math.hypot(dx, dy);
+        const maxDrift = 15;
+        if (drift > maxDrift) {
+          const scale = maxDrift / drift;
+          p.x = p.baseX + dx * scale;
+          p.y = p.baseY + dy * scale;
+          p.vx *= 0.6;
+          p.vy *= 0.6;
+        }
+        p.el.setAttribute("transform", `translate(${(p.x - p.baseX).toFixed(2)} ${(p.y - p.baseY).toFixed(2)})`);
+      }
+      for (const edge of edges) {
+        edge.el.setAttribute("x1", edge.a.x.toFixed(2));
+        edge.el.setAttribute("y1", edge.a.y.toFixed(2));
+        edge.el.setAttribute("x2", edge.b.x.toFixed(2));
+        edge.el.setAttribute("y2", edge.b.y.toFixed(2));
+      }
+    };
+    return requestAnimationFrame(tick);
+  }
+
+  _renderInterviewTrack() {
+    return this._renderInterviewsSection();
   }
 
   async _hydrateLiveData() {
@@ -195,11 +507,12 @@ export class RetroView {
           ? `<img class="interview-cover" src="${escapeHtml(it.cover_url)}" alt="Capa do Naruhodo Entrevista #${num} — ${escapeHtml(guest)}" width="72" height="72" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true">`
           : "";
         const bio = it.bio ? `<details class="interview-bio"><summary>Ver bio</summary><p>${escapeHtml(it.bio)}</p></details>` : "";
+
         return `
           <article class="interview-card">
             ${cover}
             <div class="interview-body">
-              <div class="interview-meta"><span>#${num}</span><span>${escapeHtml(date)}</span><span>${escapeHtml(dur)}</span></div>
+              <div class="interview-meta"><span>Entrevista #${num}</span><span>${escapeHtml(date)}</span><span>${escapeHtml(dur)}</span></div>
               <h3 class="interview-guest">${escapeHtml(guest)}</h3>
               <p class="interview-role">${role}</p>
               ${fieldPill}
@@ -313,7 +626,7 @@ export class RetroView {
         const meta = INTERVIEW_FIELDS[f];
         const L = INTERVIEW_FIELD_LAYOUT[f] || INTERVIEW_FIELD_LAYOUT.outros;
         const nodes = [...groups[f]].sort((a, b) => Number(a.number || 0) - Number(b.number || 0));
-        const nodeR = nodes.length > 20 ? 14 : 15;
+        const nodeR = nodes.length > 20 ? 13 : 14;
         const innerR = nodeR - 1.5;
         const nodeMarkup = nodes
           .map((it, i) => {
@@ -328,9 +641,9 @@ export class RetroView {
               ? `<clipPath id="${clip}"><circle cx="${x}" cy="${y}" r="${innerR}"/></clipPath><image href="${escapeHtml(it.cover_url)}" x="${(x - innerR).toFixed(2)}" y="${(y - innerR).toFixed(2)}" width="${(innerR * 2).toFixed(2)}" height="${(innerR * 2).toFixed(2)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`
               : `<text x="${x}" y="${(y + 3.5).toFixed(2)}" text-anchor="middle" fill="${meta.color}" font-size="10">${num}</text>`;
             return `
-              <g class="field-guest" data-interview-play="${escapeHtml(it.file_id)}" data-guest-year="${escapeHtml(String(it.pub_date || "").slice(0, 4))}" tabindex="0" role="button" aria-label="Ouvir #${num} ${escapeHtml(guest)}">
-                <title>#${num} ${escapeHtml(guest)} — ${escapeHtml(it.role || meta.label)}. Clique para ouvir.</title>
-                <circle cx="${x}" cy="${y}" r="${nodeR}" fill="#141821" stroke="${meta.color}" stroke-width="1.6"/>
+              <g class="field-guest" data-field="${f}" data-base-x="${x}" data-base-y="${y}" data-interview-play="${escapeHtml(it.file_id)}" data-guest-year="${escapeHtml(String(it.pub_date || "").slice(0, 4))}" tabindex="0" role="button" aria-label="Ouvir Entrevista #${num} ${escapeHtml(guest)}">
+                <title>Entrevista #${num} ${escapeHtml(guest)} — ${escapeHtml(it.role || meta.label)}. Clique para ouvir.</title>
+                <circle cx="${x}" cy="${y}" r="${nodeR}" fill="#0b1536" stroke="${meta.color}" stroke-width="1.6"/>
                 ${media}
               </g>`;
           })
@@ -475,10 +788,10 @@ export class RetroView {
     const lastYear = String(summary.last_date || "").slice(0, 4) || "2026";
 
     return `
-      <!-- CAPÍTULO ESPECIAL · NARUHODO ENTREVISTA (SÉRIE PARALELA) -->
-      <section id="retro-entrevistas" class="retro-band retro-band-ink retro-band-entrevistas">
+      <!-- TRACK · NARUHODO ENTREVISTA (SÉRIE PARALELA) -->
+      <section id="retro-entrevistas" class="retro-band retro-band-entrevistas">
         <div class="retro-inner">
-          <p class="retro-kicker kicker-lime">NARUHODO ENTREVISTA · SÉRIE PARALELA DESDE ${escapeHtml(firstMonthYear.toUpperCase())}</p>
+          <p class="retro-kicker kicker-lime">SÉRIE PARALELA · NARUHODO ENTREVISTA · DESDE ${escapeHtml(firstMonthYear.toUpperCase())}</p>
           <h2 class="retro-h2">${total} convidados, ${totalHours}h: o microfone aberto da década</h2>
           <p class="retro-lead">
             Desde setembro de 2023 o Naruhodo abriu uma segunda bancada para conversas com cientistas brasileiros e brasileiras.
@@ -527,6 +840,10 @@ export class RetroView {
               métricas de vozes, citações, conceitos e busca dos 487 episódios temáticos. As transcrições estão planejadas para uma
               camada separada e não alteram esta retrospectiva.
             </p>
+          </div>
+
+          <div class="series-crosslink-row">
+            <button type="button" class="btn-zine btn-zine-paper" data-retro-track="theme">← Voltar para os ${this.liveData.episodes} episódios temáticos</button>
           </div>
         </div>
       </section>`;
@@ -718,6 +1035,7 @@ export class RetroView {
 
   _render() {
     if (!this.container) return;
+    this._stopForceAnimations();
     const d = this.liveData;
     const remPct = Math.max(0, 100 - d.altayPct - d.kenPct).toFixed(1).replace(".", ",");
     const topConcept = d.topConcept;
@@ -810,12 +1128,13 @@ export class RetroView {
     const cov467 = coverImgHtml("467", "Naruhodo #467", "sm");
     const cov160 = coverImgHtml("160", "Naruhodo #160 — A ciência consegue explicar tudo?", "sm");
 
-    this.container.innerHTML = `
+    const themeTrackHtml = `
       <!-- PRÓLOGO · HERO -->
       <section id="retro-prologo" class="retro-band retro-band-ink retro-hero-band">
         <div class="retro-inner">
           <div class="retro-hero-grid">
             <div>
+              <p class="retro-kicker kicker-lime">SÉRIE PRINCIPAL · EPISÓDIOS TEMÁTICOS · 2016–2026</p>
               <h1 class="retro-h1">10 anos perguntando “por quê?”</h1>
               <p class="retro-lead">
                 De #1 (7,6 min) sobre chá de camomila a #481 (56 min) sobre limerência: uma década de Ken Fujioka &amp; Altay de Souza
@@ -888,6 +1207,7 @@ export class RetroView {
       <!-- CAPÍTULO 01 · A EVOLUÇÃO & AS VOZES -->
       <section id="retro-ch1" class="retro-band retro-band-paper">
         <div class="retro-inner">
+          <p class="retro-kicker kicker-hanko">CAPÍTULO 01 · A EVOLUÇÃO &amp; AS VOZES</p>
           <h2 class="retro-h2">De pílulas de 12 minutos a aulas de 1 hora</h2>
           <p class="retro-lead">
             A duração média cresceu 4,6× entre 2016 e 2026 — e a participação de Altay subiu de ${d.altayFirstYearPct}% para ${d.altayLastYearPct}% à medida que o programa ganhou profundidade científica.
@@ -935,11 +1255,10 @@ export class RetroView {
         </div>
       </section>
 
-      ${this._renderInterviewsSection()}
-
       <!-- CAPÍTULO 02 · O DNA CIENTÍFICO -->
       <section id="retro-ch2" class="retro-band retro-band-cobalt">
         <div class="retro-inner">
+          <p class="retro-kicker kicker-lime">CAPÍTULO 02 · O DNA CIENTÍFICO</p>
           <div class="cobalt-grid">
             <article class="cobalt-card cobalt-card-peak">
               <div class="aristotle-num">${topConcept.mentions}×</div>
@@ -973,6 +1292,7 @@ export class RetroView {
       <!-- CAPÍTULO 03 · A REDE SECRETA -->
       <section id="retro-ch3" class="retro-band retro-band-ink">
         <div class="retro-inner">
+          <p class="retro-kicker kicker-lime">CAPÍTULO 03 · A REDE SECRETA</p>
           <h2 class="retro-h2">${d.verifiedPct}% das citações confirmadas — e +${d.citationsAudio} novas descobertas</h2>
           <p class="retro-lead">
             Partindo do mapa original de Patrick Natan, cruzamos todas as ${d.episodes} transcrições e notas para conferir citações, revelar episódios com temas irmãos nunca citados e unir programas que usam os mesmos estudos.
@@ -1035,6 +1355,7 @@ export class RetroView {
       <!-- CAPÍTULO 04 · ARQUIVO VIVO, BUSCA & TRILHAS -->
       <section id="retro-ch4" class="retro-band retro-band-paper">
         <div class="retro-inner">
+          <p class="retro-kicker kicker-hanko">CAPÍTULO 04 · ARQUIVO VIVO, BUSCA &amp; TRILHAS</p>
           <h2 class="retro-h2">Pergunte em português natural. Ouça no segundo exato.</h2>
 
           <form id="retroSearchForm" class="retro-search-bar" role="search">
@@ -1060,10 +1381,16 @@ export class RetroView {
           <div class="trails-preview-grid">${trailsHtml}</div>
         </div>
       </section>
+
+      ${this._renderThemeBridge()}
     `;
+
+    const trackHtml = this.track === "interviews" ? this._renderInterviewTrack() : themeTrackHtml;
+    this.container.innerHTML = `${this._renderSeriesSwitcher()}${trackHtml}`;
 
     this._bindEvents();
     this._renderSearchSection();
+    this._startForceAnimations();
   }
 
   _bindEvents() {
@@ -1071,6 +1398,10 @@ export class RetroView {
 
     this.container.querySelector("#retroOpenStoriesBtn")?.addEventListener("click", () => {
       this.onOpenStories?.();
+    });
+
+    this.container.querySelectorAll("[data-retro-track]").forEach((btn) => {
+      btn.addEventListener("click", () => this._setTrack(btn.dataset.retroTrack));
     });
 
     this.container.querySelectorAll("[data-nav-tab]").forEach((btn) => {
@@ -1108,6 +1439,7 @@ export class RetroView {
         if (slot) {
           slot.innerHTML = buildConstellationSvg(this.layers, this.liveData.topBridge);
           this._bindConstellationNodes(slot);
+          this._startForceAnimations();
         }
       });
     });

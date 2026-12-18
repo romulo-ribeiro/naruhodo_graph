@@ -3343,6 +3343,206 @@ body {
 }
 
 /* ==========================================================================
+   SERIES SWITCHER · PRINCIPAL (TEMÁTICOS) × PARALELA (ENTREVISTA)
+   ========================================================================== */
+.series-switcher {
+    background: var(--zine-ink);
+    border-bottom: 1px solid var(--zine-ink-border);
+    padding: 0.85rem 1.5rem;
+}
+
+.series-switcher-inner {
+    max-width: 1296px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+}
+
+.series-switch-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.18rem;
+    padding: 0.82rem 1.1rem;
+    border-radius: 10px;
+    border: 1px solid var(--zine-ink-border);
+    background: var(--zine-ink-card);
+    color: var(--zine-text-ink);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+
+.series-switch-tab:hover {
+    border-color: #596175;
+    transform: translateY(-1px);
+}
+
+.series-switch-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--zine-lime);
+}
+
+.series-switch-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.18rem;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+}
+
+.series-switch-meta {
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    color: var(--zine-text-ink-muted);
+}
+
+.series-switch-tab.is-active {
+    background: var(--zine-paper);
+    color: var(--zine-text-paper);
+    border-color: var(--zine-hanko);
+    box-shadow: inset 0 -3px 0 var(--zine-hanko);
+}
+
+.series-switch-tab.is-active .series-switch-kicker {
+    color: var(--zine-hanko);
+}
+
+.series-switch-tab.is-active .series-switch-meta {
+    color: var(--zine-text-paper-muted);
+}
+
+.series-switch-tab-interviews.is-active {
+    background: var(--zine-cobalt-deep);
+    color: var(--zine-text-ink);
+    border-color: var(--zine-lime);
+    box-shadow: inset 0 -3px 0 var(--zine-lime);
+}
+
+.series-switch-tab-interviews.is-active .series-switch-kicker {
+    color: var(--zine-lime);
+}
+
+.series-switch-tab-interviews.is-active .series-switch-meta {
+    color: #c5ccd9;
+}
+
+/* ==========================================================================
+   SERIES BRIDGE CARD · CROSS-LINK BETWEEN TRACKS
+   ========================================================================== */
+.retro-band-series-bridge {
+    background: linear-gradient(90deg, #0e1b4d 0%, #14266b 100%);
+    color: var(--zine-text-ink);
+    border-top: 2px solid var(--zine-hanko);
+    padding-top: 3rem;
+    padding-bottom: 3rem;
+}
+
+.series-bridge-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    background: rgba(8, 15, 44, 0.66);
+    border: 1px solid var(--zine-cobalt-border);
+    border-left: 4px solid var(--zine-hanko);
+    border-radius: 14px;
+    padding: 1.5rem 1.7rem;
+}
+
+.series-bridge-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.65rem;
+    line-height: 1.12;
+    margin: 0 0 0.45rem;
+    color: var(--zine-text-ink);
+}
+
+.series-bridge-body {
+    margin: 0;
+    max-width: 620px;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: #c5ccd9;
+}
+
+.series-bridge-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.series-bridge-meta {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    color: var(--zine-text-ink-muted);
+}
+
+.series-crosslink-row {
+    margin-top: 1.2rem;
+    padding-top: 1.1rem;
+    border-top: 1px dashed rgba(217, 249, 157, 0.28);
+    display: flex;
+    justify-content: flex-start;
+}
+
+/* ==========================================================================
+   NARUHODO ENTREVISTA TRACK · BRAND-COHERENT COBALT PLATE
+   ========================================================================== */
+.retro-band-entrevistas {
+    background: radial-gradient(circle at 18% 0%, #1b2f78 0%, var(--zine-cobalt-deep) 58%, #080f2c 100%);
+    color: var(--zine-text-ink);
+    border-top: 3px solid var(--zine-hanko);
+    border-bottom: 3px solid var(--zine-hanko);
+}
+
+.retro-band-entrevistas .retro-h2,
+.retro-band-entrevistas .retro-lead {
+    color: #ffffff;
+}
+
+.retro-band-entrevistas .retro-lead {
+    color: #dbe4ff;
+}
+
+.retro-band-entrevistas .forensic-card,
+.retro-band-entrevistas .interview-card,
+.retro-band-entrevistas .interview-stat {
+    background: rgba(8, 15, 44, 0.78);
+    border-color: var(--zine-cobalt-border);
+}
+
+.retro-band-entrevistas .field-legend-btn,
+.retro-band-entrevistas .interview-filter-row .retro-chip,
+.retro-band-entrevistas .interview-field-pill {
+    background: rgba(8, 15, 44, 0.78);
+    border-color: var(--zine-cobalt-border);
+}
+
+.retro-band-entrevistas .field-legend-btn.active,
+.retro-band-entrevistas .interview-filter-row .retro-chip.active {
+    background: var(--zine-lime);
+    color: var(--zine-ink);
+    border-color: var(--zine-lime);
+}
+
+.retro-band-entrevistas .field-legend-btn.active .field-legend-count {
+    color: var(--zine-ink);
+}
+
+.retro-band-entrevistas .interview-cover {
+    border-color: var(--zine-cobalt-border);
+    background: var(--zine-cobalt-deep);
+}
+
+/* ==========================================================================
    RESPONSIVE BREAKPOINTS
    ========================================================================== */
 @media (max-width: 1024px) {
@@ -3412,4 +3612,10 @@ body {
     .interview-field-map { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .field-map-svg { min-width: 720px; max-height: none; }
     .origin-bars-inst { grid-template-columns: 1fr; }
+    .series-switcher { padding: 0.65rem 0.85rem; }
+    .series-switcher-inner { grid-template-columns: 1fr; gap: 0.5rem; }
+    .series-switch-tab { padding: 0.65rem 0.8rem; }
+    .series-switch-title { font-size: 1rem; }
+    .series-bridge-card { padding: 1.1rem 1.15rem; }
+    .series-bridge-title { font-size: 1.35rem; }
 }
