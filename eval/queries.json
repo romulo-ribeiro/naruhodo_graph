@@ -1,0 +1,96 @@
+{
+  "description": "Evaluation queries for the 20-episode Naruhodo pilot. Acceptance targets established independently from the audio/notes before tuning retrieval.",
+  "queries": [
+    {
+      "id": "habits_primary",
+      "query": "metodologias de mudança de hábitos",
+      "category": "acceptance",
+      "expected_passages": [
+        {
+          "episode_number": 363,
+          "approx_start_sec": 2800,
+          "approx_end_sec": 2900,
+          "verified_by_ear": false,
+          "note": "Altay discusses spending 30 min on Stories/TikTok, diminishing pleasure steps, and deciding to switch activities (47:03-48:10 in WhisperX feed transcript; confirm exact bounds by ear)."
+        }
+      ],
+      "expected_references": [
+        {
+          "episode_number": 160,
+          "graph_node_id": 159,
+          "expected_substring": "Quatro de 15",
+          "expected_url": "https://quatrode15.com.br/podcast-58-mudanca-de-habitos-para-emagrecer/"
+        }
+      ]
+    },
+    {
+      "id": "procrastination_paraphrase",
+      "query": "por que adiamos tarefas importantes e deixamos tudo para depois",
+      "category": "held_out_paraphrase",
+      "expected_passages": [
+        {
+          "episode_number": 187
+        }
+      ],
+      "expected_references": []
+    },
+    {
+      "id": "inner_voice_paraphrase",
+      "query": "monólogo interno pensamento verbal na mente",
+      "category": "held_out_paraphrase",
+      "expected_passages": [
+        {
+          "episode_number": 225
+        }
+      ],
+      "expected_references": []
+    },
+    {
+      "id": "ai_cognition_bib",
+      "query": "cognitive offloading artificial intelligence critical thinking",
+      "category": "held_out_bibliography",
+      "expected_passages": [
+        {
+          "episode_number": 450
+        }
+      ],
+      "expected_references": [
+        {
+          "episode_number": 450,
+          "expected_substring": "Cognitive Offloading"
+        }
+      ]
+    },
+    {
+      "id": "tea_efficiency_efficacy",
+      "query": "diferença entre eficiência e eficácia chá de camomila",
+      "category": "held_out_exact",
+      "expected_passages": [
+        {
+          "episode_number": 1
+        }
+      ],
+      "expected_references": []
+    },
+    {
+      "id": "bradford_hill_ref",
+      "query": "critérios de causalidade de Bradford Hill",
+      "category": "held_out_bibliography",
+      "expected_passages": [],
+      "expected_references": [
+        {
+          "episode_number": 160,
+          "graph_node_id": 159,
+          "expected_substring": "Bradford Hill"
+        }
+      ]
+    },
+    {
+      "id": "unrelated_query",
+      "query": "receita de lasanha bolonhesa forno elétrico",
+      "category": "unrelated",
+      "expected_passages": [],
+      "expected_references": []
+    }
+  ]
+}
