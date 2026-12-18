@@ -68,3 +68,40 @@ Small missed both occurrences of *bebedor de chá*, the distinction *eficiência
 - Build a vertical slice using those two real recordings: notes parser, timed passage import, local search API, results with playback, and graph focus. Exercise it through the browser with the habits query.
 - Extend to all 20 recordings. Compare lexical-only and hybrid top-three results on held-out Portuguese queries, including paraphrases, names, bibliographic searches and unrelated queries. Track coverage, source correctness, listening accuracy, elapsed indexing time and failed inputs.
 - Decide on full-archive indexing, model choice and hosting using the measured pilot results. Keep model-generated associations inspectable and avoid retraining or tuning on the held-out answers.
+
+## Implementation update — 18 December 2026
+
+The platform is now implemented in `/home/romulo/projects/naruhodo_graph` (branch `main`). This section records what shipped beyond the original handoff and the findings that matter for the next session.
+
+### Delivered
+
+- **Naruhodo Entrevista layer (separate from the 487 theme episodes).** Metadata catalog for the 82 interview episodes (11 Sep 2023 → 7 Dec 2026, 131.7 h, 96.4 min average; fields: saúde 31, humanas 16, vida 15, exatas 12, comunicação 8; 66/82 with an institution mapped, 7 without bios). Built by `indexer/build_interviews_catalog.py` (`--feed-xml` for offline snapshots, `--transcripts-only` to refresh `has_transcript`/summary without re-fetching the feed) into `data/interviews.json` + `data/catalog_interviews.json`.
+- **82/82 interview transcripts.** `data/transcripts/whisperx-large-v3-entrevistas/entrevista-01…82.json` produced on Colab (WhisperX `large-v3` FP16 + wav2vec2 pt alignment + `pyannote/speaker-diarization-3.1`). They remain a separate layer: they do not change voice, citation, concept or search metrics for the 487 theme episodes.
+- **“Convidado ↔ tema” bridges (handoff option 7).** `indexer/interview_bridges.py` builds `data/interview_bridges.json` with two deterministic signals:
+  1. the 16 curated concept patterns from `indexer/concept_lifelines.py` applied to interview transcripts, cross-referenced with theme-episode mentions in `data/concept_lifelines.json`;
+  2. a TF-IDF cosine fallback between guest speech and theme-episode passages in `data/naruhodo_full.db` (boilerplate suppressed, unigrams + bigrams, `min_df=2`, `max_df=0.6`, 80k features) for topics outside the curated set.
+  Every row carries `relation: "suggested_theme_bridge"` and `is_citation: false`; the payload carries an explicit disclaimer that these are suggested relations, never citations or bibliographic references.
+- **Bridge API / static delivery.** `GET /api/interview-bridges` (graceful `available: false`, Chartable media URLs normalised to direct CDN), health layer flag `interview_bridges`, static export `interview_bridges.json`, and build-id-versioned static fallback (`?v=<BUILD_ID>`) for both `interviews.json` and `interview_bridges.json`.
+- **Retrospectiva chapter UI.** Series switcher between the theme and interview tracks (`#retro-entrevistas`), animated map of the 82 guests, guest origins panel (all institutions listed, including count 1), “PONTES CONVIDADO ↔ TEMA” panel with concept chips, radial guest ↔ concept ↔ theme-episode SVG map, excerpt playback, compact suggested-theme chips on guest cards, dynamic transcription status pill and updated methodology note.
+- **Graph view motion.** The constellation uses `d3-force` (link, charge, collide, weak position anchors) with a drift clamp and `prefers-reduced-motion` guard; the timeline layout is now year-banded into non-overlapping lanes, and overlap padding was tightened.
+
+### Findings and decisions
+
+- Bridge coverage: **11 concepts bridged**, **29/82 guests** mention at least one curated concept (**59 mentions**) — Popper/método científico leads with 10 guests, then placebo (5), dopamina/recompensa (4), duplo-cego (4), meta-análise (4). The TF-IDF fallback reaches **82/82 guests** and **95 distinct theme episodes**.
+- Curated concept patterns are too narrow for interview speech (only 29/82 guests), hence the keyword fallback; the fallback is lexical, not embedding-based, and includes noisy pairings. Both are exploration aids only — do not convert them into citation edges.
+- Interview diarization leaves raw `SPEAKER_xx` labels (no host/guest mapping yet), so bridges are attributed at the interview/guest level, not per speaker claim. ASR hallucination filtering and the 45 s dedup window from `concept_lifelines.py` are reused.
+- Theme extras without an episode number resolve to `extra-01`…`extra-06` through the catalog `file_id`; guards in tests cover this mapping.
+- Static data (`data/`, `public/static-api/`, `dist/`, `dist-pages/`) is gitignored. Regenerate with:
+  `PYTHONPATH=. .venv/bin/python -m indexer.interview_bridges`, then
+  `PYTHONPATH=. .venv/bin/python -m indexer.build_interviews_catalog --transcripts-only`, then
+  `PYTHONPATH=. .venv/bin/python -m indexer.export_static_site` and
+  `VITE_BASE_PATH=/ VITE_STATIC_ONLY=1 npx vite build --outDir dist --emptyOutDir`.
+  The local preview (cloudflared quick tunnel → `127.0.0.1:4173` serving `dist/`) picks up a rebuilt `dist/` without restarting the tunnel; hard-reload the browser if an older bundle is cached.
+- Verification at the time of writing: `pytest -q` → **42 passed**; ESLint and `node --check` clean on touched JS; Vite build succeeds; the bridge panel rendered in headless Chromium with 11 concept chips, 6 guest nodes and 6 theme-episode nodes.
+
+### Open items
+
+- Deploy the updated static build and point production at the API/tunnel via `VITE_API_BASE`; the quick tunnel URL is temporary.
+- Map `SPEAKER_xx` → Ken/Altay/guest for interviews if per-speaker attribution is needed for bridge claims.
+- Evaluate embedding-based similarity (or manual review) to reduce noisy keyword bridges before surfacing more bridge pairings.
+- The `--transcripts-only` flag is the low-cost way to update interview transcription status after future transcription runs.
