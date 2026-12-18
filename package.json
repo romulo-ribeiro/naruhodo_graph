@@ -21,6 +21,7 @@
   },
   "homepage": "https://github.com/PatrickNatan/naruhodo_graph#readme",
   "dependencies": {
+    "d3-force": "^3.0.1",
     "graphology": "^0.26.0",
     "graphology-layout-forceatlas2": "^0.10.1",
     "graphology-metrics": "^2.4.0",

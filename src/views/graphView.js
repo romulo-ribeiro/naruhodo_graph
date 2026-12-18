@@ -2,6 +2,7 @@ import Graph from "graphology";
 import Sigma from "sigma";
 import { EdgeArrowProgram, EdgeLineProgram } from "sigma/rendering";
 import forceAtlas2 from "graphology-layout-forceatlas2";
+import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from "d3-force";
 
 import { coverImgHtml } from "../covers.js";
 import { ICON_DOC, ICON_PLAY, apiFetch, citationStatusInfo, escapeHtml, formatTime, graphUrl } from "../utils.js";
@@ -50,6 +51,9 @@ const EDGE_COLORS = {
   bridge: "#c084fc",
   cocit: "#2dd4bf",
 };
+
+// Node motion is driven by d3-force: link attraction + many-body repulsion +
+// collision, anchored weakly to the existing semantic layout via forceX/forceY.
 
 function topicColor(clusterId) {
   if (clusterId == null || Number(clusterId) < 0) return "#94a3b8";
@@ -240,13 +244,121 @@ export class GraphView {
     this.egoVisibleSet = null;
     this.egoLabeledSet = null;
     this.pendingFocusNode = null;
+    this.motionSimulation = null;
+    this.prefersReducedMotion =
+      typeof window !== "undefined" && window.matchMedia
+        ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        : false;
 
     this._bindControls();
+  }
+
+  _stopGraphMotion() {
+    if (this.motionSimulation) {
+      this.motionSimulation.stop();
+      this.motionSimulation = null;
+    }
+  }
+
+  _startGraphMotion() {
+    if (!this.graph || !this.renderer) return;
+    if (this.mode !== "constellation") return;
+    if (this.prefersReducedMotion) return;
+    if (this.motionSimulation) return;
+
+    const graph = this.graph;
+    const nodes = [];
+    const nodeById = new Map();
+    graph.forEachNode((id, attrs) => {
+      const base = this.posConstellation.get(id);
+      const baseX = base ? base.x : Number(attrs.x || 0);
+      const baseY = base ? base.y : Number(attrs.y || 0);
+      let x = Number(attrs.x);
+      let y = Number(attrs.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        x = baseX;
+        y = baseY;
+      }
+      const node = {
+        id,
+        x,
+        y,
+        baseX,
+        baseY,
+        size: Number(attrs.size || 4),
+      };
+      nodeById.set(id, node);
+      nodes.push(node);
+    });
+
+    const links = [];
+    graph.forEachEdge((edgeKey, attrs, source, target) => {
+      if (source === target) return;
+      links.push({ source, target, layer: attrs.layer });
+    });
+
+    const layerVisible = (layer) => {
+      if (layer === "citations") return this.toggleCitations ? this.toggleCitations.checked : true;
+      if (layer === "semantic_bridges") return this.toggleBridges ? this.toggleBridges.checked : true;
+      if (layer === "cocitations") return this.toggleCocitations ? this.toggleCocitations.checked : true;
+      return true;
+    };
+
+    const simulation = forceSimulation(nodes)
+      .alpha(0.08)
+      .alphaTarget(0.07)
+      .alphaDecay(0.018)
+      .velocityDecay(0.42)
+      .force(
+        "link",
+        forceLink(links)
+          .id((d) => d.id)
+          .distance((d) => (d.layer === "citations" ? 24 : 30))
+          .strength((d) => (layerVisible(d.layer) ? 0.006 : 0)),
+      )
+      .force("charge", forceManyBody().strength(-7).distanceMax(32).theta(0.9))
+      .force(
+        "collide",
+        forceCollide()
+          .radius((d) => d.size * 0.42 + 3.2)
+          .strength(1)
+          .iterations(2),
+      )
+      .force("anchorX", forceX((d) => d.baseX).strength(0.65))
+      .force("anchorY", forceY((d) => d.baseY).strength(0.65));
+
+    const maxDrift = 9;
+    simulation.on("tick", () => {
+      if (document.hidden || this.container?.offsetParent === null || this.mode !== "constellation") return;
+      for (const n of nodes) {
+        const dx = n.x - n.baseX;
+        const dy = n.y - n.baseY;
+        const drift = Math.hypot(dx, dy);
+        if (drift > maxDrift) {
+          const scale = maxDrift / drift;
+          n.x = n.baseX + dx * scale;
+          n.y = n.baseY + dy * scale;
+        }
+      }
+      graph.updateEachNodeAttributes((id, attrs) => {
+        const n = nodeById.get(id);
+        if (n) {
+          attrs.x = n.x;
+          attrs.y = n.y;
+        }
+        return attrs;
+      });
+    });
+    this.motionSimulation = simulation;
   }
 
   _bindControls() {
     const refresh = () => {
       if (this.mode === "ego") this._applyEgoLayout();
+      if (this.mode === "constellation" && this.motionSimulation) {
+        this._stopGraphMotion();
+        this._startGraphMotion();
+      }
       if (this.renderer) this.renderer.refresh();
     };
     this.toggleCitations?.addEventListener("change", refresh);
@@ -291,9 +403,16 @@ export class GraphView {
       this.selectedEdge = null;
       if (this.mode === "ego") {
         this.setMode("constellation");
-      } else if (this.renderer) {
-        this.renderer.getCamera().animatedReset({ duration: 300 });
-        this.renderer.refresh();
+      } else {
+        if (this.mode === "constellation") {
+          this._stopGraphMotion();
+          this._applyPositions(this.posConstellation);
+        }
+        if (this.renderer) {
+          this.renderer.getCamera().animatedReset({ duration: 300 });
+          this.renderer.refresh();
+        }
+        if (this.mode === "constellation") this._startGraphMotion();
       }
       this._renderEmptyInspector();
     });
@@ -344,6 +463,7 @@ export class GraphView {
     if (this.egoHeadersEl) this.egoHeadersEl.hidden = nextMode !== "ego";
 
     if (!this.graph) return;
+    this._stopGraphMotion();
 
     if (nextMode === "constellation") {
       this.egoVisibleSet = null;
@@ -368,6 +488,7 @@ export class GraphView {
       this._resetCameraForMode(280);
       this.renderer.refresh();
     }
+    if (nextMode === "constellation") this._startGraphMotion();
   }
 
   _resetCameraForMode(duration = 280) {
@@ -391,6 +512,7 @@ export class GraphView {
       this.pendingFocusNode = null;
       this.selectNode(target, true);
     }
+    if (this.loaded) this._startGraphMotion();
   }
 
   focusNode(nodeId) {
@@ -437,6 +559,7 @@ export class GraphView {
   }
 
   _buildSigma(payload) {
+    this._stopGraphMotion();
     if (this.renderer) {
       this.renderer.kill();
       this.renderer = null;
@@ -611,7 +734,7 @@ export class GraphView {
         this.posConstellation.set(id, { x: nx, y: ny });
       }
 
-      separateOverlaps(this.posConstellation, sizeMap, { minPad: 2.3, iterations: 44, lockX: 0 });
+      separateOverlaps(this.posConstellation, sizeMap, { minPad: 2.8, iterations: 52, lockX: 0 });
       this._applyPositions(this.posConstellation);
     } else {
       // Fallback: High-repulsion ForceAtlas2 without strongGravityMode
@@ -631,30 +754,41 @@ export class GraphView {
       graph.forEachNode((id, attrs) => {
         this.posConstellation.set(id, { x: attrs.x, y: attrs.y });
       });
-      separateOverlaps(this.posConstellation, sizeMap, { minPad: 2.3, iterations: 36, lockX: 0 });
+      separateOverlaps(this.posConstellation, sizeMap, { minPad: 2.8, iterations: 44, lockX: 0 });
       this._applyPositions(this.posConstellation);
     }
 
-    // Layout 2: Continuous Chronological Timeline (X = continuous 2016..2026 flow, Y = beeswarm citation impact)
-    const chronoIds = [];
-    graph.forEachNode((id) => chronoIds.push(id));
-    chronoIds.sort((a, b) => {
-      const na = this.nodesById.get(a);
-      const nb = this.nodesById.get(b);
-      const ya = Number(na?.year || 2021);
-      const yb = Number(nb?.year || 2021);
-      if (ya !== yb) return ya - yb;
-      return Number(a) - Number(b);
+    // Layout 2: Year-banded timeline (one lane per year, packed into non-overlapping sub-columns)
+    const byYear = new Map();
+    graph.forEachNode((id) => {
+      const year = Number(this.nodesById.get(id)?.year || 2021);
+      if (!byYear.has(year)) byYear.set(year, []);
+      byYear.get(year).push(id);
     });
-    const totalChrono = Math.max(1, chronoIds.length - 1);
-    chronoIds.forEach((id, idx) => {
-      const xVal = (idx / totalChrono - 0.5) * 175;
-      const inDeg = graph.inDegree(id);
-      const deg = graph.degree(id);
-      const yVal = Math.log1p(inDeg * 2.5 + deg * 0.45) * 19 + ((idx % 5) - 2) * 1.4;
-      this.posTimeline.set(id, { x: xVal, y: yVal });
-    });
-    separateOverlaps(this.posTimeline, sizeMap, { minPad: 2.1, iterations: 36, lockX: 0.88 });
+    const yearsSorted = [...byYear.keys()].sort((a, b) => a - b);
+    const cell = 10;
+    const rowsTarget = 20;
+    const laneGap = cell * 1.25;
+    let cursorX = 0;
+    const lanes = [];
+    for (const year of yearsSorted) {
+      const ids = byYear.get(year).sort((a, b) => Number(a) - Number(b));
+      const cols = Math.max(1, Math.ceil(ids.length / rowsTarget));
+      const rows = Math.ceil(ids.length / cols);
+      lanes.push({ year, ids, cols, rows, startX: cursorX });
+      cursorX += cols * cell + laneGap;
+    }
+    const totalWidth = Math.max(cell, cursorX - laneGap);
+    const originX = -totalWidth / 2;
+    for (const lane of lanes) {
+      lane.ids.forEach((id, i) => {
+        const col = Math.floor(i / lane.rows);
+        const row = i % lane.rows;
+        const xVal = originX + lane.startX + col * cell;
+        const yVal = (row - (lane.rows - 1) / 2) * cell;
+        this.posTimeline.set(id, { x: xVal, y: yVal });
+      });
+    }
 
     if (this.timelineRulerEl) {
       this.timelineRulerEl.innerHTML = Array.from({ length: 11 }, (_, i) => `<span>${2016 + i}</span>`).join("");
@@ -707,6 +841,7 @@ export class GraphView {
       this._renderEmptyInspector();
     });
 
+    this._startGraphMotion();
     this._renderEmptyInspector();
   }
 
