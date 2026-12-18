@@ -1,9 +1,14 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
+const BUILD_ID = Date.now().toString(36);
+
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || "/naruhodo_graph/",
   publicDir: "public",
+  define: {
+    __APP_BUILD_ID__: JSON.stringify(BUILD_ID),
+  },
   build: {
     rollupOptions: {
       input: {

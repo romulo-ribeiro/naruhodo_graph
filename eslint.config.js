@@ -15,6 +15,7 @@ export default [
         requestAnimationFrame: "readonly",
         cancelAnimationFrame: "readonly",
         setTimeout: "readonly",
+        __APP_BUILD_ID__: "readonly",
       },
     },
   },

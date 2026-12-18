@@ -2,6 +2,7 @@ const BASE = import.meta.env.BASE_URL || "/";
 const STATIC_API = `${BASE}static-api`;
 const API_BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/$/, "");
 const STATIC_ONLY = import.meta.env.VITE_STATIC_ONLY === "1";
+const BUILD_ID = typeof __APP_BUILD_ID__ !== "undefined" ? __APP_BUILD_ID__ : "dev";
 
 const jsonCache = new Map();
 let pagefindPromise = null;
@@ -273,7 +274,8 @@ export async function smartApiFetch(path) {
     "/api/stats/dynamics": `${STATIC_API}/dynamics.json`,
     "/api/lifelines": `${STATIC_API}/lifelines.json`,
     "/api/graph/layers": `${STATIC_API}/graph_layers.json`,
-    "/api/interviews": `${STATIC_API}/interviews.json`,
+    // Versioned URL so browsers pick up catalog changes (fields, institutions) after a deploy.
+    "/api/interviews": `${STATIC_API}/interviews.json?v=${encodeURIComponent(BUILD_ID)}`,
   };
   if (staticMap[pathname]) {
     try {
