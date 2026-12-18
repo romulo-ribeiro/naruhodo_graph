@@ -2,6 +2,7 @@ import { coverImgEl, loadCovers } from "../covers.js";
 import {
   ICON_EXT,
   ICON_PLAY,
+  ICON_SPARKLES,
   apiFetch,
   clipExcerpt,
   escapeHtml,
@@ -336,7 +337,7 @@ export class SearchView {
           <strong>Quer um resumo direto apontando onde o assunto é explicado?</strong>
           <span>Sob demanda: analisa apenas os trechos recuperados sem inventar tempos.</span>
         </div>
-        <button type="button" id="runAiSummaryBtn" class="btn btn-secondary btn-sm">Resumir e priorizar com IA</button>
+        <button type="button" id="runAiSummaryBtn" class="btn btn-secondary btn-sm ai-summary-btn">${ICON_SPARKLES}<span>Resumir e priorizar com IA</span></button>
       </div>
     `;
     this.aiAdvisorBox.querySelector("#runAiSummaryBtn")?.addEventListener("click", () => {
@@ -347,12 +348,18 @@ export class SearchView {
   async runAiAdvisor(query, speaker = "") {
     if (!this.aiAdvisorBox || !query) return;
     this.aiAdvisorBox.hidden = false;
+    this.aiAdvisorBox.setAttribute("aria-busy", "true");
     this.aiAdvisorBox.innerHTML = `
-      <div class="ai-advisor-bar">
+      <div class="ai-advisor-bar ai-advisor-bar-loading">
         <div class="ai-advisor-copy">
           <strong>Analisando os trechos recuperados…</strong>
           <span>Consultando síntese ancorada nos tempos exatos do acervo (pode levar alguns segundos).</span>
         </div>
+        <button type="button" id="runAiSummaryBtn" class="btn btn-secondary btn-sm ai-summary-btn ai-summary-btn-loading" disabled aria-busy="true" aria-label="Gerando resumo com IA">
+          ${ICON_SPARKLES}
+          <span class="ai-summary-spinner" aria-hidden="true"></span>
+          <span>Gerando resumo…</span>
+        </button>
       </div>
     `;
     try {
@@ -361,13 +368,14 @@ export class SearchView {
       const data = await apiFetch(`/api/search/ai?${apiParams.toString()}`);
 
       if (!data?.available) {
+        this.aiAdvisorBox.removeAttribute("aria-busy");
         this.aiAdvisorBox.innerHTML = `
           <div class="ai-advisor-bar">
             <div class="ai-advisor-copy">
               <strong>Resumo com IA indisponível no momento</strong>
               <span>${escapeHtml(data?.message || "Os resultados da busca híbrida abaixo continuam disponíveis.")}</span>
             </div>
-            <button type="button" id="retryAiSummaryBtn" class="btn btn-ghost btn-sm">Tentar novamente</button>
+            <button type="button" id="retryAiSummaryBtn" class="btn btn-ghost btn-sm ai-summary-btn">${ICON_SPARKLES}<span>Tentar novamente</span></button>
           </div>
         `;
         this.aiAdvisorBox.querySelector("#retryAiSummaryBtn")?.addEventListener("click", () => {
@@ -427,9 +435,11 @@ export class SearchView {
         list.appendChild(row);
       }
 
+      this.aiAdvisorBox.removeAttribute("aria-busy");
       this.aiAdvisorBox.innerHTML = "";
       this.aiAdvisorBox.appendChild(card);
     } catch (err) {
+      this.aiAdvisorBox.removeAttribute("aria-busy");
       const errMsg = err?.name === "AbortError"
         ? "O resumo com IA demorou mais que o esperado. Os modelos gratuitos podem estar lentos; tente novamente."
         : (err?.message || "A busca híbrida abaixo segue funcionando normalmente.");

@@ -97,3 +97,6 @@ export const ICON_EXT =
 
 export const ICON_DOC =
   '<svg class="ui-ico" width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.5 1.75H8.25L11 4.5V12.25H3.5V1.75Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 1.75V4.75H11" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+
+export const ICON_SPARKLES =
+  '<svg class="ui-ico ui-sparkle-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path class="ui-sparkle-main" d="M6.9 1.4c.45 3.05 1.72 4.32 4.77 4.77-3.05.45-4.32 1.72-4.77 4.77-.45-3.05-1.72-4.32-4.77-4.77C5.18 5.72 6.45 4.45 6.9 1.4Z" fill="currentColor"/><path class="ui-sparkle-small" d="M12.35 8.7c.28 1.55.88 2.15 2.43 2.43-1.55.28-2.15.88-2.43 2.43-.28-1.55-.88-2.15-2.43-2.43 1.55-.28 2.15-.88 2.43-2.43Z" fill="currentColor"/></svg>';
