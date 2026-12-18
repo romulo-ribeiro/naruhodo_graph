@@ -139,7 +139,7 @@ export class StudioPlayer {
     document.body.classList.add("has-player");
     this.titleEl.textContent = title;
     if (this.coverSlotEl) {
-      const coverUrl = getCoverUrl(epNum ?? clip.fileId ?? clip.file_id);
+      const coverUrl = clip.coverUrl || clip.cover_url || getCoverUrl(epNum ?? clip.fileId ?? clip.file_id);
       if (coverUrl) {
         let img = this.coverSlotEl.querySelector("img");
         if (!img) {

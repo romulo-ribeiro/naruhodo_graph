@@ -1,6 +1,12 @@
 import { coverImgHtml, getCoverUrl, getShowCoverUrl, onCoversReady } from "../covers.js";
+import {
+  DEFAULT_INTERVIEW_SUMMARY,
+  INTERVIEW_FIELD_ORDER,
+  INTERVIEW_FIELDS,
+  loadInterviews,
+} from "../interviews.js";
 import { defaultLiveStats, loadLiveStats } from "../liveStats.js";
-import { ICON_PLAY, apiFetch, escapeHtml, formatTime } from "../utils.js";
+import { ICON_PLAY, apiFetch, escapeHtml, formatDurationMin, formatTime } from "../utils.js";
 
 const YEAR_RAMP = [
   "#94a3b8", "#7b8fb2", "#647ca8", "#4e6aa0", "#3b5998",
@@ -9,6 +15,15 @@ const YEAR_RAMP = [
 
 const RHYTHM_BLOCKS = ["K", "K", "A", "A", "K", "A", "A", "A", "K", "A", "A"];
 
+// Deterministic constellation layout for the "Mapa dos 82" (viewBox 1000×680).
+const INTERVIEW_FIELD_LAYOUT = {
+  saude: { cx: 330, cy: 235, r: 185, labelY: 30 },
+  vida: { cx: 740, cy: 220, r: 125, labelY: 72 },
+  humanas: { cx: 180, cy: 520, r: 130, labelY: 668 },
+  exatas: { cx: 815, cy: 490, r: 110, labelY: 357 },
+  comunicacao: { cx: 530, cy: 480, r: 95, labelY: 362 },
+  outros: { cx: 500, cy: 300, r: 55, labelY: 232 },
+};
 
 const HERO_MILESTONES = [
   { id: "1", year: "2016", label: "Chá de camomila" },
@@ -100,6 +115,10 @@ export class RetroView {
     this.searchQuery = "metodologias de mudança de hábitos";
     this.searchResults = null;
     this.liveData = defaultLiveStats();
+    this.interviewData = null;
+    this.interviewYear = "all";
+    this.interviewField = "all";
+    this.interviewShowAll = false;
 
     this._render();
     this._hydrateLiveData();
@@ -108,11 +127,409 @@ export class RetroView {
 
   async _hydrateLiveData() {
     try {
-      this.liveData = await loadLiveStats();
+      const [live, interviews] = await Promise.all([loadLiveStats(), loadInterviews()]);
+      this.liveData = live;
+      this.interviewData = interviews;
       this._render();
     } catch {
       // Keep calibrated archival defaults when API is offline
     }
+  }
+
+  _formatInterviewDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    if (!m) return "";
+    const months = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    const month = months[Number(m[2]) - 1] || "";
+    return `${Number(m[3])} ${month} ${m[1]}`.trim();
+  }
+
+  _interviewMonthYear(iso) {
+    const m = /^(\d{4})-(\d{2})/.exec(String(iso || ""));
+    if (!m) return "";
+    const months = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    return `${months[Number(m[2]) - 1] || ""}/${m[1]}`;
+  }
+
+  _getInterviews() {
+    return Array.isArray(this.interviewData?.interviews) ? this.interviewData.interviews : [];
+  }
+
+  _getFilteredInterviews() {
+    const all = [...this._getInterviews()].sort((a, b) => Number(b.number || 0) - Number(a.number || 0));
+    return all.filter((it) => {
+      if (this.interviewYear !== "all" && String(it.pub_date || "").slice(0, 4) !== String(this.interviewYear)) {
+        return false;
+      }
+      if (this.interviewField !== "all" && (it.field || "outros") !== this.interviewField) {
+        return false;
+      }
+      return true;
+    });
+  }
+
+  _interviewCountText(visibleCount, filteredCount) {
+    const field = INTERVIEW_FIELDS[this.interviewField];
+    let scope = "convidados";
+    if (this.interviewField !== "all") {
+      scope = `${field?.short || this.interviewField}${this.interviewYear === "all" ? "" : ` · ${this.interviewYear}`}`;
+    } else if (this.interviewYear !== "all") {
+      scope = `em ${this.interviewYear}`;
+    }
+    return `Mostrando ${visibleCount} de ${filteredCount} ${scope} · mais recentes primeiro`;
+  }
+
+  _renderInterviewCardsHtml(list) {
+    return list
+      .map((it) => {
+        const num = String(it.number ?? "").padStart(2, "0");
+        const date = this._formatInterviewDate(it.pub_date);
+        const dur = formatDurationMin(it.duration_sec || 0);
+        const guest = it.guest || "Convidado";
+        const role = escapeHtml(it.role || "Convidado(a) do Naruhodo Entrevista");
+        const fieldMeta = INTERVIEW_FIELDS[it.field] || null;
+        const fieldPill = fieldMeta
+          ? `<span class="interview-field-pill"><span class="field-legend-dot" style="background:${fieldMeta.color}"></span>${escapeHtml(fieldMeta.short)}</span>`
+          : "";
+        const cover = it.cover_url
+          ? `<img class="interview-cover" src="${escapeHtml(it.cover_url)}" alt="Capa do Naruhodo Entrevista #${num} — ${escapeHtml(guest)}" width="72" height="72" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true">`
+          : "";
+        const bio = it.bio ? `<details class="interview-bio"><summary>Ver bio</summary><p>${escapeHtml(it.bio)}</p></details>` : "";
+        return `
+          <article class="interview-card">
+            ${cover}
+            <div class="interview-body">
+              <div class="interview-meta"><span>#${num}</span><span>${escapeHtml(date)}</span><span>${escapeHtml(dur)}</span></div>
+              <h3 class="interview-guest">${escapeHtml(guest)}</h3>
+              <p class="interview-role">${role}</p>
+              ${fieldPill}
+              ${bio}
+              <button type="button" class="btn-zine btn-zine-primary interview-play" data-interview-play="${escapeHtml(it.file_id)}" aria-label="Ouvir Naruhodo Entrevista #${num} — ${escapeHtml(guest)}">${ICON_PLAY} Ouvir episódio</button>
+            </div>
+          </article>`;
+      })
+      .join("");
+  }
+
+  _updateInterviewGrid() {
+    const slot = this.container?.querySelector("#retroInterviewGrid");
+    if (!slot) return;
+    const filtered = this._getFilteredInterviews();
+    const noFilters = this.interviewYear === "all" && this.interviewField === "all";
+    const limit = noFilters && !this.interviewShowAll ? 12 : null;
+    const visible = limit ? filtered.slice(0, limit) : filtered;
+    slot.innerHTML = visible.length
+      ? this._renderInterviewCardsHtml(visible)
+      : `<div class="interview-empty">Nenhuma entrevista encontrada com esses filtros.</div>`;
+    const countEl = this.container.querySelector("#retroInterviewCount");
+    if (countEl) {
+      countEl.textContent = this._interviewCountText(visible.length, filtered.length);
+    }
+    const toggle = this.container.querySelector("#retroInterviewToggleAll");
+    if (toggle) {
+      const showToggle = noFilters && filtered.length > 12;
+      toggle.hidden = !showToggle;
+      toggle.textContent = this.interviewShowAll ? "Mostrar apenas os 12 mais recentes ↑" : `Mostrar todos os ${filtered.length} convidados ↓`;
+    }
+    this._bindInterviewActions(slot);
+  }
+
+  _playInterview(fileId) {
+    const it = this._getInterviews().find((row) => String(row.file_id) === String(fileId));
+    if (!it) return;
+    const num = String(it.number ?? "").padStart(2, "0");
+    this.player.playClip({
+      title: `Naruhodo Entrevista #${num} — ${it.guest || "Convidado"}`,
+      coverUrl: it.cover_url || "",
+      mediaUrl: it.media_url || "",
+      startSec: 0,
+      speaker: it.guest || "",
+      provenance: "Naruhodo Entrevista · metadados oficiais do feed",
+    });
+  }
+
+  _bindInterviewActions(scope) {
+    scope.querySelectorAll("[data-interview-play]").forEach((btn) => {
+      const activate = () => this._playInterview(btn.dataset.interviewPlay);
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        activate();
+      });
+      if (btn.tagName.toLowerCase() !== "button") {
+        btn.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            activate();
+          }
+        });
+      }
+    });
+  }
+
+  _updateFieldMapState() {
+    if (!this.container) return;
+    this.container.querySelectorAll("[data-field-cluster]").forEach((el) => {
+      const field = el.dataset.fieldCluster;
+      el.classList.toggle("is-active", this.interviewField === field);
+      el.classList.toggle("is-dimmed", this.interviewField !== "all" && this.interviewField !== field);
+    });
+    this.container.querySelectorAll("[data-interview-field]").forEach((btn) => {
+      const active = btn.dataset.interviewField === this.interviewField;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    this.container.querySelectorAll(".field-guest").forEach((node) => {
+      const year = node.dataset.guestYear;
+      node.classList.toggle(
+        "is-year-dimmed",
+        this.interviewYear !== "all" && year !== String(this.interviewYear),
+      );
+    });
+  }
+
+  _renderFieldMap() {
+    const all = this._getInterviews();
+    if (!all.length) return "";
+    const groups = {};
+    for (const it of all) {
+      const field = INTERVIEW_FIELDS[it.field] ? it.field : "outros";
+      (groups[field] ||= []).push(it);
+    }
+    const fields = [...INTERVIEW_FIELD_ORDER, "outros"].filter((f) => (groups[f] || []).length > 0);
+
+    const legend = [
+      `<button type="button" class="field-legend-btn ${this.interviewField === "all" ? "active" : ""}" data-interview-field="all" aria-pressed="${this.interviewField === "all"}">Todos <span class="field-legend-count">${all.length}</span></button>`,
+      ...fields.map((f) => {
+        const meta = INTERVIEW_FIELDS[f];
+        const rows = groups[f];
+        const hrs = rows.reduce((sum, r) => sum + Number(r.duration_sec || 0), 0) / 3600;
+        const active = this.interviewField === f;
+        return `<button type="button" class="field-legend-btn ${active ? "active" : ""}" data-interview-field="${f}" aria-pressed="${active}"><span class="field-legend-dot" style="background:${meta.color}"></span>${escapeHtml(meta.short)} <span class="field-legend-count">${rows.length} · ${hrs.toFixed(1).replace(".", ",")}h</span></button>`;
+      }),
+    ].join("");
+
+    const clusters = fields
+      .map((f) => {
+        const meta = INTERVIEW_FIELDS[f];
+        const L = INTERVIEW_FIELD_LAYOUT[f] || INTERVIEW_FIELD_LAYOUT.outros;
+        const nodes = [...groups[f]].sort((a, b) => Number(a.number || 0) - Number(b.number || 0));
+        const nodeR = nodes.length > 20 ? 14 : 15;
+        const innerR = nodeR - 1.5;
+        const nodeMarkup = nodes
+          .map((it, i) => {
+            const frac = Math.sqrt((i + 0.5) / nodes.length);
+            const angle = i * 2.399963229728653;
+            const x = Number((L.cx + Math.cos(angle) * frac * L.r).toFixed(2));
+            const y = Number((L.cy + Math.sin(angle) * frac * L.r).toFixed(2));
+            const num = String(it.number ?? "").padStart(2, "0");
+            const guest = it.guest || "Convidado";
+            const clip = `clip-${it.file_id}`;
+            const media = it.cover_url
+              ? `<clipPath id="${clip}"><circle cx="${x}" cy="${y}" r="${innerR}"/></clipPath><image href="${escapeHtml(it.cover_url)}" x="${(x - innerR).toFixed(2)}" y="${(y - innerR).toFixed(2)}" width="${(innerR * 2).toFixed(2)}" height="${(innerR * 2).toFixed(2)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`
+              : `<text x="${x}" y="${(y + 3.5).toFixed(2)}" text-anchor="middle" fill="${meta.color}" font-size="10">${num}</text>`;
+            return `
+              <g class="field-guest" data-interview-play="${escapeHtml(it.file_id)}" data-guest-year="${escapeHtml(String(it.pub_date || "").slice(0, 4))}" tabindex="0" role="button" aria-label="Ouvir #${num} ${escapeHtml(guest)}">
+                <title>#${num} ${escapeHtml(guest)} — ${escapeHtml(it.role || meta.label)}. Clique para ouvir.</title>
+                <circle cx="${x}" cy="${y}" r="${nodeR}" fill="#141821" stroke="${meta.color}" stroke-width="1.6"/>
+                ${media}
+              </g>`;
+          })
+          .join("");
+        return `
+          <g class="field-cluster" data-field-cluster="${f}" role="group" aria-label="${escapeHtml(meta.label)}: ${nodes.length} convidados">
+            <circle class="field-cluster-bg" cx="${L.cx}" cy="${L.cy}" r="${L.r + 18}" fill="${meta.color}" fill-opacity="0.09" stroke="${meta.color}" stroke-opacity="0.42" stroke-width="1.5" stroke-dasharray="5 5"/>
+            <text class="field-cluster-label" x="${L.cx}" y="${L.labelY}" text-anchor="middle" fill="${meta.color}">${escapeHtml(meta.short.toUpperCase())} · ${nodes.length}</text>
+            ${nodeMarkup}
+          </g>`;
+      })
+      .join("");
+
+    return `
+      <article class="forensic-card interview-map-card">
+        <div class="zine-card-head">
+          <span class="retro-kicker kicker-lime" style="margin:0">MAPA DOS ${all.length} · ÁREAS DE ATUAÇÃO</span>
+          <span class="interview-range-note">clique numa área para filtrar · clique num convidado para ouvir</span>
+        </div>
+        <div class="interview-field-legend" role="group" aria-label="Filtrar por área de atuação">${legend}</div>
+        <div class="interview-field-map" id="retroFieldMap">
+          <svg class="field-map-svg" viewBox="0 0 1000 680" role="group" aria-label="Mapa dos ${all.length} convidados por área de atuação">${clusters}</svg>
+        </div>
+        <p class="interview-map-note">Cada ponto é um convidado e cada área reúne uma grande área do conhecimento; o tamanho acompanha o número de episódios. A classificação por área é uma curadoria editorial sobre a bio oficial do feed.</p>
+      </article>`;
+  }
+
+  _renderOriginsPanel() {
+    const summary = this.interviewData?.summary || DEFAULT_INTERVIEW_SUMMARY;
+    const byDegree = Array.isArray(summary.by_degree)
+      ? summary.by_degree
+      : DEFAULT_INTERVIEW_SUMMARY.by_degree || [];
+    const byInstitution = Array.isArray(summary.by_institution)
+      ? summary.by_institution
+      : DEFAULT_INTERVIEW_SUMMARY.by_institution || [];
+    if (!byDegree.length && !byInstitution.length) return "";
+
+    const total = Number(summary.total ?? 82);
+    const missingBios = Number(summary.bios_missing ?? 0);
+    const recognized = Number(summary.institutions_recognized ?? 0);
+    const maxDegree = Math.max(1, ...byDegree.map((d) => Number(d.count || 0)));
+    const allInstitutions = byInstitution;
+    const maxInstitution = Math.max(1, ...allInstitutions.map((i) => Number(i.count || 0)));
+    const degreeColors = {
+      doutorado: "#d9f99d",
+      mestrado: "#88cf58",
+      professor: "#60a5fa",
+      comunicacao: "#c084fc",
+      posdoc: "#fbbf24",
+    };
+
+    const degreeHtml = byDegree
+      .map((d) => {
+        const count = Number(d.count || 0);
+        const width = Math.round((count / maxDegree) * 100);
+        const color = degreeColors[d.key] || "#9ddd62";
+        return `
+          <div class="origin-row">
+            <div class="origin-row-head">
+              <span class="origin-label"><span class="origin-dot" style="background:${color}"></span>${escapeHtml(d.label)}</span>
+              <span class="origin-value">${count} <span>de ${total}</span></span>
+            </div>
+            <div class="origin-track"><div class="origin-fill" style="width:${width}%;background:${color}"></div></div>
+          </div>`;
+      })
+      .join("");
+
+    const institutionHtml = allInstitutions
+      .map((item) => {
+        const count = Number(item.count || 0);
+        const width = Math.round((count / maxInstitution) * 100);
+        return `
+          <div class="origin-row origin-row-compact">
+            <div class="origin-row-head">
+              <span class="origin-label origin-inst">${escapeHtml(item.name)}</span>
+              <span class="origin-value">${count}</span>
+            </div>
+            <div class="origin-track"><div class="origin-fill" style="width:${width}%;background:#60a5fa"></div></div>
+          </div>`;
+      })
+      .join("");
+
+    return `
+      <article class="forensic-card interview-origins-card">
+        <div class="zine-card-head">
+          <span class="retro-kicker kicker-lime" style="margin:0">DE ONDE VÊM OS CONVIDADOS</span>
+          <span class="interview-range-note">${recognized} de ${total} com instituição mapeada nas notas</span>
+        </div>
+        <div class="interview-origins-grid">
+          <div class="origins-block">
+            <div class="origins-block-title">FORMAÇÃO &amp; ATUAÇÃO · CATEGORIAS NÃO EXCLUSIVAS</div>
+            <div class="origin-bars">${degreeHtml}</div>
+          </div>
+          <div class="origins-block">
+            <div class="origins-block-title">INSTITUIÇÕES CITADAS NAS BIOS · ${allInstitutions.length} MAPEADAS</div>
+            <div class="origin-bars origin-bars-inst">${institutionHtml}</div>
+          </div>
+        </div>
+        <p class="interview-map-note">Contagem por convidado distinto que menciona a formação ou instituição na função/bio oficial do feed; a instituição citada não é necessariamente o vínculo atual.${
+          missingBios ? ` ${missingBios} convidados não têm bio detalhada.` : ""
+        }</p>
+      </article>`;
+  }
+
+  _renderInterviewsSection() {
+    const data = this.interviewData;
+    const summary = data?.summary || DEFAULT_INTERVIEW_SUMMARY;
+    const total = Number(summary.total ?? 82);
+    const totalHours = Number(summary.total_hours ?? 131.7);
+    const avgMinutes = Math.round(Number(summary.avg_minutes ?? 96));
+    const byYear = Array.isArray(summary.by_year) && summary.by_year.length ? summary.by_year : DEFAULT_INTERVIEW_SUMMARY.by_year;
+    const maxYearCount = Math.max(1, ...byYear.map((y) => Number(y.count || 0)));
+    const filtered = this._getFilteredInterviews();
+    const noFilters = this.interviewYear === "all" && this.interviewField === "all";
+    const limit = noFilters && !this.interviewShowAll ? 12 : null;
+    const visible = limit ? filtered.slice(0, limit) : filtered;
+
+    const yearBars = byYear
+      .map((y) => {
+        const count = Number(y.count || 0);
+        const hPct = Math.max(14, Math.round((count / maxYearCount) * 100));
+        return `
+          <div class="interview-year-col" title="${escapeHtml(String(y.year))}: ${count} episódios · ${escapeHtml(String(y.hours ?? ""))}h">
+            <span class="interview-year-count">${count}</span>
+            <div class="interview-year-bar" style="height:${hPct}%"></div>
+            <span class="interview-year-label">'${String(y.year).slice(-2)}</span>
+          </div>`;
+      })
+      .join("");
+
+    const yearChips = [
+      `<button type="button" class="retro-chip ${this.interviewYear === "all" ? "active" : ""}" data-interview-year="all" aria-pressed="${this.interviewYear === "all"}">Todos (${total})</button>`,
+      ...byYear.map((y) => {
+        const year = String(y.year);
+        const active = this.interviewYear === year;
+        return `<button type="button" class="retro-chip ${active ? "active" : ""}" data-interview-year="${year}" aria-pressed="${active}">${year} (${y.count})</button>`;
+      }),
+    ].join("");
+
+    const showToggle = noFilters && filtered.length > 12;
+    const firstMonthYear = this._interviewMonthYear(summary.first_date) || "set/2023";
+    const lastYear = String(summary.last_date || "").slice(0, 4) || "2026";
+
+    return `
+      <!-- CAPÍTULO ESPECIAL · NARUHODO ENTREVISTA (SÉRIE PARALELA) -->
+      <section id="retro-entrevistas" class="retro-band retro-band-ink retro-band-entrevistas">
+        <div class="retro-inner">
+          <p class="retro-kicker kicker-lime">NARUHODO ENTREVISTA · SÉRIE PARALELA DESDE ${escapeHtml(firstMonthYear.toUpperCase())}</p>
+          <h2 class="retro-h2">${total} convidados, ${totalHours}h: o microfone aberto da década</h2>
+          <p class="retro-lead">
+            Desde setembro de 2023 o Naruhodo abriu uma segunda bancada para conversas com cientistas brasileiros e brasileiras.
+            São ${total} episódios e ${totalHours}h de conversa fora das métricas dos 487 episódios temáticos — aqui com convidado,
+            área de atuação, bio, capa oficial e áudio direto do feed.
+          </p>
+
+          <div class="interview-overview">
+            <article class="forensic-card">
+              <div class="zine-card-head">
+                <span class="retro-kicker kicker-bib-ink" style="margin:0">A SÉRIE EM NÚMEROS</span>
+                <span class="interview-status-pill">METADADOS OFICIAIS · SEM TRANSCRIÇÃO</span>
+              </div>
+              <div class="interview-stat-grid">
+                <div class="interview-stat"><strong>${total}</strong><span>convidados</span></div>
+                <div class="interview-stat"><strong>${totalHours}h</strong><span>de conversa publicada</span></div>
+                <div class="interview-stat"><strong>${avgMinutes} min</strong><span>duração média</span></div>
+                <div class="interview-stat"><strong>${escapeHtml(firstMonthYear)}</strong><span>início da série</span></div>
+              </div>
+            </article>
+            <article class="forensic-card">
+              <div class="zine-card-head">
+                <span class="retro-kicker kicker-lime" style="margin:0">EPISÓDIOS POR ANO</span>
+                <span class="interview-range-note">${escapeHtml(firstMonthYear)} → ${escapeHtml(lastYear)}</span>
+              </div>
+              <div class="interview-timeline" role="img" aria-label="Entrevistas por ano: ${byYear.map((y) => `${y.year}: ${y.count}`).join(", ")}">${yearBars}</div>
+            </article>
+          </div>
+
+          ${this._renderFieldMap()}
+          ${this._renderOriginsPanel()}
+
+          <div class="interview-filter-row">
+            <div class="retro-chip-group" role="group" aria-label="Filtrar entrevistas por ano">${yearChips}</div>
+            <span class="interview-count" id="retroInterviewCount">${escapeHtml(this._interviewCountText(visible.length, filtered.length))}</span>
+          </div>
+
+          <div id="retroInterviewGrid" class="interview-grid">
+            ${visible.length ? this._renderInterviewCardsHtml(visible) : `<div class="interview-empty">Nenhuma entrevista encontrada com esses filtros.</div>`}
+          </div>
+
+          <div class="interview-footer-row">
+            <button type="button" class="btn-zine btn-zine-lime-ghost" id="retroInterviewToggleAll" ${showToggle ? "" : "hidden"}>${this.interviewShowAll ? "Mostrar apenas os 12 mais recentes ↑" : `Mostrar todos os ${filtered.length} convidados ↓`}</button>
+            <p class="interview-note">
+              Séries paralelas usam apenas os metadados públicos do feed oficial (convidado, área, bio, capa e áudio) e ficam fora das
+              métricas de vozes, citações, conceitos e busca dos 487 episódios temáticos. As transcrições estão planejadas para uma
+              camada separada e não alteram esta retrospectiva.
+            </p>
+          </div>
+        </div>
+      </section>`;
   }
 
   _playEpisodeTimestamp(fileId, title, startSec, speaker = "") {
@@ -518,6 +935,8 @@ export class RetroView {
         </div>
       </section>
 
+      ${this._renderInterviewsSection()}
+
       <!-- CAPÍTULO 02 · O DNA CIENTÍFICO -->
       <section id="retro-ch2" class="retro-band retro-band-cobalt">
         <div class="retro-inner">
@@ -695,6 +1114,48 @@ export class RetroView {
 
     this._bindConstellationNodes(this.container);
     this._bindCardActions(this.container);
+
+    this.container.querySelectorAll("[data-interview-year]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.interviewYear = btn.dataset.interviewYear || "all";
+        this.container.querySelectorAll("[data-interview-year]").forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-pressed", String(active));
+        });
+        this._updateFieldMapState();
+        this._updateInterviewGrid();
+      });
+    });
+
+    this.container.querySelectorAll("[data-interview-field]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const field = btn.dataset.interviewField || "all";
+        this.interviewField = this.interviewField === field ? "all" : field;
+        this._updateFieldMapState();
+        this._updateInterviewGrid();
+      });
+    });
+
+    this.container.querySelectorAll("[data-field-cluster]").forEach((cluster) => {
+      cluster.addEventListener("click", () => {
+        const field = cluster.dataset.fieldCluster || "all";
+        if (!INTERVIEW_FIELDS[field]) return;
+        this.interviewField = this.interviewField === field ? "all" : field;
+        this._updateFieldMapState();
+        this._updateInterviewGrid();
+      });
+    });
+
+    this.container.querySelector("#retroInterviewToggleAll")?.addEventListener("click", () => {
+      this.interviewShowAll = !this.interviewShowAll;
+      this._updateInterviewGrid();
+    });
+    const interviewGrid = this.container.querySelector("#retroInterviewGrid");
+    if (interviewGrid) this._bindInterviewActions(interviewGrid);
+    const fieldMapEl = this.container.querySelector("#retroFieldMap");
+    if (fieldMapEl) this._bindInterviewActions(fieldMapEl);
+    this._updateFieldMapState();
 
     const form = this.container.querySelector("#retroSearchForm");
     const input = this.container.querySelector("#retroSearchInput");

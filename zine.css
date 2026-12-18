@@ -2827,6 +2827,522 @@ body {
 }
 
 /* ==========================================================================
+   SPECIAL CHAPTER · NARUHODO ENTREVISTA (SPIN-OFF SERIES)
+   ========================================================================== */
+.interview-overview {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 1.35rem;
+}
+
+.interview-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.22rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid rgba(217, 249, 157, 0.35);
+    color: var(--zine-lime);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+}
+
+.interview-range-note {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--zine-text-ink-muted);
+}
+
+.interview-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.interview-stat {
+    background: #141821;
+    border: 1px solid var(--zine-ink-border);
+    border-radius: 10px;
+    padding: 0.8rem 0.95rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.interview-stat strong {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.7rem;
+    line-height: 1.05;
+    color: var(--zine-text-ink);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.interview-stat span {
+    font-size: 0.78rem;
+    color: var(--zine-text-ink-muted);
+}
+
+.interview-timeline {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.85rem;
+    align-items: end;
+    height: 178px;
+    padding: 0.4rem 0.25rem 0;
+}
+
+.interview-year-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    height: 100%;
+}
+
+.interview-year-count {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--zine-lime);
+    font-variant-numeric: tabular-nums;
+}
+
+.interview-year-bar {
+    width: 68%;
+    max-width: 64px;
+    border-radius: 7px 7px 0 0;
+    background: linear-gradient(180deg, var(--zine-lime), #88cf58);
+    min-height: 14px;
+}
+
+.interview-year-label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--zine-text-ink-muted);
+}
+
+.interview-filter-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.interview-filter-row .retro-chip {
+    background: var(--zine-ink-card);
+    border-color: var(--zine-ink-border);
+    color: var(--zine-text-ink);
+}
+
+.interview-filter-row .retro-chip.active {
+    background: var(--zine-lime);
+    color: var(--zine-ink);
+    border-color: var(--zine-lime);
+}
+
+.interview-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--zine-text-ink-muted);
+}
+
+.interview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
+    gap: 0.9rem;
+}
+
+.interview-card {
+    display: flex;
+    gap: 0.85rem;
+    align-items: flex-start;
+    background: var(--zine-ink-card);
+    border: 1px solid var(--zine-ink-border);
+    border-radius: 12px;
+    padding: 0.95rem 1rem;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.interview-card:hover {
+    border-color: rgba(217, 249, 157, 0.55);
+    transform: translateY(-1px);
+}
+
+.interview-cover {
+    width: 72px;
+    height: 72px;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--zine-ink-border);
+    background: #141821;
+    flex-shrink: 0;
+}
+
+.interview-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+}
+
+.interview-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: var(--zine-text-ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.interview-meta span + span::before {
+    content: "·";
+    margin-right: 0.4rem;
+    color: #596175;
+}
+
+.interview-guest {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.05rem;
+    line-height: 1.2;
+    margin: 0;
+    color: var(--zine-text-ink);
+}
+
+.interview-role {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: #c5ccd9;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.interview-bio {
+    font-size: 0.76rem;
+    color: #c5ccd9;
+}
+
+.interview-bio summary {
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--zine-lime);
+    min-height: 28px;
+    display: flex;
+    align-items: center;
+}
+
+.interview-bio p {
+    margin: 0.35rem 0 0;
+    line-height: 1.5;
+    color: var(--zine-text-ink-muted);
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.interview-play {
+    align-self: flex-start;
+    min-height: 34px;
+    padding: 0.32rem 0.8rem;
+    font-size: 0.76rem;
+    margin-top: 0.25rem;
+}
+
+.interview-footer-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-top: 1.15rem;
+}
+
+.interview-note {
+    flex: 1;
+    min-width: 260px;
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--zine-text-ink-muted);
+}
+
+.interview-empty {
+    grid-column: 1 / -1;
+    padding: 1.25rem;
+    border: 1px dashed var(--zine-ink-border);
+    border-radius: 12px;
+    color: var(--zine-text-ink-muted);
+    font-size: 0.86rem;
+}
+
+/* Mapa dos 82 · field constellation */
+.interview-map-card {
+    margin-bottom: 1.35rem;
+}
+
+.interview-field-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.15rem 0 0.55rem;
+}
+
+.field-legend-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 32px;
+    padding: 0.28rem 0.72rem;
+    border-radius: 999px;
+    border: 1px solid var(--zine-ink-border);
+    background: var(--zine-ink-card);
+    color: var(--zine-text-ink);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.field-legend-btn:hover {
+    border-color: #596175;
+}
+
+.field-legend-btn.active {
+    background: var(--zine-lime);
+    color: var(--zine-ink);
+    border-color: var(--zine-lime);
+}
+
+.field-legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-block;
+}
+
+.field-legend-count {
+    color: var(--zine-text-ink-muted);
+    font-weight: 600;
+}
+
+.field-legend-btn.active .field-legend-count {
+    color: var(--zine-ink);
+}
+
+.interview-field-map {
+    width: 100%;
+}
+
+.field-map-svg {
+    display: block;
+    width: 100%;
+    max-height: 620px;
+    height: auto;
+    margin: 0 auto;
+}
+
+.field-cluster {
+    transition: opacity 0.2s ease;
+}
+
+.field-cluster.is-dimmed {
+    opacity: 0.2;
+}
+
+.field-cluster-bg {
+    cursor: pointer;
+    transition: fill-opacity 0.15s ease, stroke-opacity 0.15s ease;
+}
+
+.field-cluster:hover .field-cluster-bg,
+.field-cluster.is-active .field-cluster-bg {
+    fill-opacity: 0.16;
+    stroke-opacity: 0.85;
+}
+
+.field-cluster-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    pointer-events: none;
+}
+
+.field-guest {
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+.field-guest circle {
+    transition: stroke-width 0.12s ease, filter 0.12s ease;
+}
+
+.field-guest:hover circle,
+.field-guest:focus-visible circle {
+    stroke-width: 2.6;
+    filter: brightness(1.15);
+}
+
+.field-guest:focus-visible {
+    outline: none;
+}
+
+.field-guest.is-year-dimmed {
+    opacity: 0.18;
+}
+
+.field-guest text {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    pointer-events: none;
+}
+
+.interview-map-note {
+    margin: 0.4rem 0 0;
+    font-size: 0.74rem;
+    line-height: 1.45;
+    color: var(--zine-text-ink-muted);
+}
+
+.interview-field-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    align-self: flex-start;
+    padding: 0.16rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--zine-ink-border);
+    background: #141821;
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    font-weight: 700;
+    color: var(--zine-text-ink-muted);
+}
+
+.interview-field-pill .field-legend-dot {
+    width: 7px;
+    height: 7px;
+}
+
+/* De onde vêm os convidados · institutions & degrees */
+.interview-origins-card {
+    margin-bottom: 1.35rem;
+}
+
+.interview-origins-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.6rem;
+}
+
+.origins-block-title {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    color: var(--zine-text-ink-muted);
+    margin-bottom: 0.65rem;
+}
+
+.origin-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.origin-bars-inst {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem 0.9rem;
+}
+
+.origin-row-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-bottom: 0.2rem;
+}
+
+.origin-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+    line-height: 1.3;
+    color: #d5dbe6;
+}
+
+.origin-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-block;
+}
+
+.origin-inst {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--zine-text-ink);
+}
+
+.origin-value {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: var(--zine-text-ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.origin-value span {
+    color: var(--zine-text-ink-muted);
+    font-weight: 600;
+}
+
+.origin-track {
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.origin-fill {
+    height: 100%;
+    min-width: 2px;
+    border-radius: 999px;
+}
+
+.origins-rest {
+    margin: 0.55rem 0 0;
+    font-size: 0.7rem;
+    line-height: 1.45;
+    color: var(--zine-text-ink-muted);
+}
+
+/* ==========================================================================
    RESPONSIVE BREAKPOINTS
    ========================================================================== */
 @media (max-width: 1024px) {
@@ -2860,8 +3376,13 @@ body {
     .retro-two-col,
     .cobalt-grid,
     .network-grid,
+    .interview-overview,
+    .interview-origins-grid,
     .retro-result-grid {
         grid-template-columns: 1fr;
+    }
+    .origin-bars-inst {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .archival-ledger {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2885,4 +3406,10 @@ body {
     .hero-cover-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; }
     .retro-search-bar { flex-wrap: wrap; }
     .retro-search-bar input { min-width: 0; }
+    .interview-grid { grid-template-columns: 1fr; }
+    .interview-timeline { height: 150px; gap: 0.5rem; }
+    .interview-stat-grid { grid-template-columns: 1fr 1fr; }
+    .interview-field-map { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .field-map-svg { min-width: 720px; max-height: none; }
+    .origin-bars-inst { grid-template-columns: 1fr; }
 }

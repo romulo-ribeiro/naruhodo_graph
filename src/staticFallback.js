@@ -273,6 +273,7 @@ export async function smartApiFetch(path) {
     "/api/stats/dynamics": `${STATIC_API}/dynamics.json`,
     "/api/lifelines": `${STATIC_API}/lifelines.json`,
     "/api/graph/layers": `${STATIC_API}/graph_layers.json`,
+    "/api/interviews": `${STATIC_API}/interviews.json`,
   };
   if (staticMap[pathname]) {
     try {

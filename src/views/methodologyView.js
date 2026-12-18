@@ -27,6 +27,9 @@ export class MethodologyView {
       conceptMentions: 1573,
       altayShare: "64,5%",
       kenShare: "31,3%",
+      interviews: 82,
+      interviewHours: 131.7,
+      interviewStart: "set/2023",
     };
   }
 
@@ -40,13 +43,27 @@ export class MethodologyView {
   async _hydrate() {
     this.loaded = true;
     try {
-      const [health, graph, sci, life, atlas] = await Promise.allSettled([
+      const [health, graph, sci, life, atlas, interviews] = await Promise.allSettled([
         apiFetch("/api/health"),
         apiFetch("/api/graph/layers"),
         apiFetch("/api/stats/science"),
         apiFetch("/api/lifelines"),
         apiFetch("/api/atlas"),
+        apiFetch("/api/interviews"),
       ]);
+
+      if (interviews.status === "fulfilled" && interviews.value?.available && interviews.value.summary) {
+        const isum = interviews.value.summary;
+        if (isum.total) this.stats.interviews = Number(isum.total);
+        if (isum.total_hours != null) {
+          this.stats.interviewHours = Number(isum.total_hours);
+        }
+        const my = /^(\d{4})-(\d{2})/.exec(String(isum.first_date || ""));
+        if (my) {
+          const months = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+          this.stats.interviewStart = `${months[Number(my[2]) - 1] || ""}/${my[1]}`;
+        }
+      }
 
       if (health.status === "fulfilled" && health.value?.status === "ok") {
         const h = health.value;
@@ -151,14 +168,14 @@ export class MethodologyView {
             <h3>Coleta e recorte do acervo</h3>
             <p>
               O catálogo parte do feed RSS oficial do Naruhodo (Simplecast / B9), cobrindo de agosto de 2016
-              a agosto de 2026: <strong>${s.episodes} episódios</strong> (regulares <code>#1</code> a <code>#481</code>
+              a dezembro de 2026: <strong>${s.episodes} episódios temáticos</strong> (regulares <code>#1</code> a <code>#481</code>
               mais <code>6</code> episódios extras).
             </p>
             <ul class="method-list">
-              <li><strong>O que ficou fora:</strong> entrevistas com convidados externos e reprises foram excluídas para manter consistência na dinâmica entre Ken e Altay e no formato tradicional pergunta-resposta.</li>
+              <li><strong>O que ficou fora:</strong> as <strong>${s.interviews} entrevistas</strong> do spin-off <em>Naruhodo Entrevista</em> (${String(s.interviewHours).replace(".", ",")}h, desde ${s.interviewStart}) e as reprises foram excluídas para manter consistência na dinâmica entre Ken e Altay e no formato tradicional pergunta-resposta. As entrevistas aparecem em um <strong>capítulo separado na Retrospectiva</strong>, apenas com metadados públicos do feed (convidado, área, bio, capa e áudio), fora das métricas de vozes, citações, conceitos e busca. Quando forem transcritas, ficarão em uma camada própria, sem alterar os números dos ${s.episodes} episódios temáticos.</li>
               <li><strong>Notas oficiais preservadas:</strong> os textos HTML da descrição de cada episódio foram analisados separadamente para extrair títulos, links, DOIs e citações a episódios anteriores sem alterar os arquivos originais.</li>
             </ul>
-            <div class="method-spec-line">Feed RSS oficial · ${s.episodes} episódios · ${s.references.toLocaleString("pt-BR")} referências</div>
+            <div class="method-spec-line">Feed RSS oficial · ${s.episodes} episódios temáticos + ${s.interviews} entrevistas (metadados) · ${s.references.toLocaleString("pt-BR")} referências</div>
           </section>
 
           <section id="m-transcricao" class="method-section">
