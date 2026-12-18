@@ -2962,13 +2962,31 @@ body {
 
 .interview-card {
     display: flex;
-    gap: 0.85rem;
-    align-items: flex-start;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.28rem;
+    min-width: 0;
     background: var(--zine-ink-card);
     border: 1px solid var(--zine-ink-border);
     border-radius: 12px;
     padding: 0.95rem 1rem;
     transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.interview-card-top {
+    display: flex;
+    gap: 0.85rem;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.interview-card-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.3rem;
+    width: 100%;
+    min-width: 0;
 }
 
 .interview-card:hover {
@@ -3562,7 +3580,7 @@ body {
     white-space: nowrap;
 }
 
-.bridge-quote {
+.bridge-row-quote {
     margin: 0.4rem 0 0.55rem;
     font-size: 0.76rem;
     line-height: 1.5;
@@ -3597,9 +3615,12 @@ body {
     align-items: center;
     gap: 0.3rem;
     margin-top: 0.35rem;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .interview-theme-links-kicker {
+    flex-shrink: 0;
     font-family: var(--font-mono);
     font-size: 0.56rem;
     font-weight: 700;
@@ -3608,22 +3629,23 @@ body {
 }
 
 .interview-theme-link {
-    display: inline-flex;
-    align-items: center;
+    display: block;
+    flex: 0 1 auto;
     max-width: 100%;
-    padding: 0.16rem 0.45rem;
-    border-radius: 999px;
+    min-width: 0;
+    padding: 0.22rem 0.5rem;
+    border-radius: 10px;
     border: 1px solid rgba(217, 249, 157, 0.28);
     background: rgba(217, 249, 157, 0.06);
     color: #cfe8b0;
     font-family: var(--font-mono);
     font-size: 0.58rem;
     font-weight: 600;
+    line-height: 1.4;
     text-align: left;
     cursor: pointer;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .interview-theme-link:hover,

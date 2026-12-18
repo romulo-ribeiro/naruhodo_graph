@@ -545,19 +545,23 @@ export class RetroView {
               .map((r) => {
                 const fid = String(r.file_id || r.episode_number || "");
                 const label = r.episode_number != null ? `#${r.episode_number}` : "Extra";
-                const short = this._shortEpisodeTitle(r.episode_title).slice(0, 46);
+                const short = this._shortEpisodeTitle(r.episode_title);
                 return `<button type="button" class="interview-theme-link" data-open-ep="${escapeHtml(fid)}" title="${escapeHtml(r.episode_title || "")} · relação sugerida, não é citação">${escapeHtml(label)} ${escapeHtml(short)}</button>`;
               })
               .join("")}</div>`
           : "";
         return `
           <article class="interview-card">
-            ${cover}
-            <div class="interview-body">
-              <div class="interview-meta"><span>Entrevista #${num}</span><span>${escapeHtml(date)}</span><span>${escapeHtml(dur)}</span></div>
-              <h3 class="interview-guest">${escapeHtml(guest)}</h3>
-              <p class="interview-role">${role}</p>
-              ${fieldPill}
+            <div class="interview-card-top">
+              ${cover}
+              <div class="interview-body">
+                <div class="interview-meta"><span>Entrevista #${num}</span><span>${escapeHtml(date)}</span><span>${escapeHtml(dur)}</span></div>
+                <h3 class="interview-guest">${escapeHtml(guest)}</h3>
+                <p class="interview-role">${role}</p>
+                ${fieldPill}
+              </div>
+            </div>
+            <div class="interview-card-foot">
               ${bio}
               ${relatedHtml}
               <button type="button" class="btn-zine btn-zine-primary interview-play" data-interview-play="${escapeHtml(it.file_id)}" aria-label="Ouvir Naruhodo Entrevista #${num} — ${escapeHtml(guest)}">${ICON_PLAY} Ouvir episódio</button>
@@ -938,7 +942,7 @@ export class RetroView {
               <span class="bridge-row-title">${escapeHtml(g.guest)}</span>
               <span class="bridge-row-meta">#${String(g.number ?? "").padStart(2, "0")} · ${Number(g.mentions || 0)}×</span>
             </div>
-            ${excerpt ? `<p class="bridge-quote">“${escapeHtml(excerpt)}”</p>` : ""}
+            ${excerpt ? `<p class="bridge-row-quote">“${escapeHtml(excerpt)}”</p>` : ""}
             <div class="bridge-row-actions">
               <button type="button" class="btn-zine btn-zine-primary bridge-btn" data-bridge-play="${escapeHtml(g.file_id)}" data-bridge-sec="${sec}">${ICON_PLAY} Ouvir trecho · ${formatTime(sec)}</button>
               <span class="bridge-row-tag">${escapeHtml(INTERVIEW_FIELDS[g.field]?.short || g.field_label || "")}</span>
@@ -959,7 +963,7 @@ export class RetroView {
               <span class="bridge-row-title">${escapeHtml(numLabel)} · ${escapeHtml(this._shortEpisodeTitle(ep.episode_title) || "Episódio temático")}</span>
               <span class="bridge-row-meta">${Number(ep.mentions || 0)}×</span>
             </div>
-            ${excerpt ? `<p class="bridge-quote">“${escapeHtml(excerpt)}”</p>` : ""}
+            ${excerpt ? `<p class="bridge-row-quote">“${escapeHtml(excerpt)}”</p>` : ""}
             <div class="bridge-row-actions">
               <button type="button" class="btn-zine btn-zine-paper bridge-btn" data-play-ep="${escapeHtml(fid)}" data-play-sec="${sec}" data-play-title="${escapeHtml(ep.episode_title || "")}" data-play-speaker="${escapeHtml(ep.sample?.speaker || "")}">${ICON_PLAY} Ouvir trecho · ${formatTime(sec)}</button>
               <button type="button" class="btn-zine btn-zine-lime-ghost bridge-btn" data-open-ep="${escapeHtml(fid)}">Ver episódio</button>
