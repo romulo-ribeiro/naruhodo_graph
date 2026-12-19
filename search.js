@@ -44,6 +44,7 @@ speedBtn?.addEventListener("click", () => {
 });
 
 let activeTab = "retrospectiva";
+let retroView = null;
 let graphView = null;
 let atlasView = null;
 let scienceView = null;
@@ -67,7 +68,10 @@ function navigateToTab(tabName) {
 
   mainEl?.classList.toggle("is-retro", next === "retrospectiva");
 
+  if (next === "retrospectiva") retroView?.activate();
+  else retroView?.deactivate();
   if (next === "grafo") graphView?.activate();
+  else graphView?.deactivate();
   if (next === "atlas") atlasView?.activate();
   if (next === "ciencia") scienceView?.activate();
   if (next === "metodologia") methodologyView?.activate();
@@ -159,7 +163,7 @@ const storiesModal = new StoriesModal({
   onLaunchTrail: launchTrail,
 });
 
-new RetroView({
+retroView = new RetroView({
   player,
   overlays,
   onNavigateTab: (tab) => {

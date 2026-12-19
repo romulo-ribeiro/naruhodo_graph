@@ -13,6 +13,7 @@ from indexer.interview_bridges import (
     RELATION_LABEL,
     build_interview_bridges,
     collect_interview_concepts,
+    compute_keyword_bridges,
 )
 from indexer.concept_lifelines import CONCEPT_DEFINITIONS
 from search.api import create_app
@@ -383,3 +384,12 @@ def test_api_interview_bridges_endpoint_graceful_and_populated(tmp_path: Path):
     assert related["media_url"] == "https://cdn.simplecast.com/audio/363.mp3"
     assert related["is_citation"] is False
     assert client.get("/api/health").json()["layers"]["interview_bridges"] is True
+
+
+def test_compute_keyword_bridges_stopword_only_returns_empty_tuples() -> None:
+    """TfidfVectorizer ValueError on empty vocab must still return a 2-tuple."""
+    result = compute_keyword_bridges(
+        {"guest-1": "de que para com"},
+        {"theme-1": {"text": "de que para com"}},
+    )
+    assert result == ({}, {})

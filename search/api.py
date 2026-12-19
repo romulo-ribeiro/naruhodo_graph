@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from contextlib import asynccontextmanager
 import csv
 import json
 import os
@@ -284,7 +285,24 @@ def create_app(
         Path(public_data_dir) if public_data_dir is not None else (ROOT_DIR / "public" / "data")
     )
 
-    app = FastAPI(title="Naruhodo Research Studio API", version="0.2.0")
+    if engine is not None:
+        search_engine = engine
+    else:
+        search_engine = SearchEngine(
+            _resolve_default_db(resolved_data_dir),
+            speaker_map_path=resolved_data_dir / "speaker_map.json",
+        )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        search_engine.warmup()
+        yield
+
+    app = FastAPI(
+        title="Naruhodo Research Studio API",
+        version="0.2.0",
+        lifespan=lifespan,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -345,19 +363,7 @@ def create_app(
         while len(cache) > max_lru_entries:
             cache.popitem(last=False)
 
-    if engine is not None:
-        search_engine = engine
-    else:
-        search_engine = SearchEngine(
-            _resolve_default_db(resolved_data_dir),
-            speaker_map_path=resolved_data_dir / "speaker_map.json",
-        )
-
     store = DataStore(resolved_data_dir, resolved_public_data_dir)
-
-    @app.on_event("startup")
-    def _warmup_embedder() -> None:
-        search_engine.warmup()
 
     def _enrich_reference(ref: dict, works_map: dict[str, dict]) -> dict:
         out = dict(ref)
@@ -1057,10 +1063,10 @@ def create_app(
             guests_out.append(item)
 
         return {
+            **{k: v for k, v in doc.items() if k not in {"concepts", "guests"}},
             "available": True,
             "relation": doc.get("relation") or "suggested_theme_bridge",
             "is_citation": bool(doc.get("is_citation", False)),
-            **{k: v for k, v in doc.items() if k not in {"concepts", "guests"}},
             "concepts": concepts_out,
             "guests": guests_out,
         }

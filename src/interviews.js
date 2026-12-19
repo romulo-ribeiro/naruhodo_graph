@@ -65,8 +65,8 @@ export const DEFAULT_INTERVIEW_SUMMARY = {
   ],
   institutions_recognized: 66,
   bios_missing: 7,
-  transcribed: 0,
-  transcription_status: "pending",
+  transcribed: 82,
+  transcription_status: "complete",
 };
 
 let cachedPromise = null;

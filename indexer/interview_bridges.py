@@ -307,7 +307,7 @@ def compute_keyword_bridges(
     try:
         theme_matrix = vectorizer.fit_transform(theme_texts)
     except ValueError:
-        return {}
+        return {}, {}
     guest_matrix = vectorizer.transform(guest_texts)
     feature_names = vectorizer.get_feature_names_out()
     similarities = linear_kernel(guest_matrix, theme_matrix)

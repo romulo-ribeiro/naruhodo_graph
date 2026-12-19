@@ -305,9 +305,9 @@ export class GraphView {
     };
 
     const simulation = forceSimulation(nodes)
-      .alpha(0.08)
-      .alphaTarget(0.07)
-      .alphaDecay(0.018)
+      .alpha(0.18)
+      .alphaTarget(0)
+      .alphaDecay(0.025)
       .velocityDecay(0.42)
       .force(
         "link",
@@ -513,6 +513,10 @@ export class GraphView {
       this.selectNode(target, true);
     }
     if (this.loaded) this._startGraphMotion();
+  }
+
+  deactivate() {
+    this._stopGraphMotion();
   }
 
   focusNode(nodeId) {

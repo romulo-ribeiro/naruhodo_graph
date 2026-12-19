@@ -14,3 +14,7 @@ public/pagefind/
 docs/DEPLOY_PRIVATE.md
 .wrangler/
 .impeccable/
+.agents/
+.reasonix/
+reasonix.toml
+skills-lock.json

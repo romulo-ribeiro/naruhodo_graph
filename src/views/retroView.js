@@ -192,7 +192,6 @@ export class RetroView {
         <div class="retro-inner">
           <article class="series-bridge-card">
             <div>
-              <p class="retro-kicker kicker-lime">SÉRIE PARALELA · NARUHODO ENTREVISTA</p>
               <h2 class="series-bridge-title">${total} convidados, ${hours}h: o outro microfone da década</h2>
               <p class="series-bridge-body">
                 Desde ${escapeHtml(first)}, o Naruhodo abriu uma segunda bancada para conversas com cientistas brasileiros e brasileiras.
@@ -209,10 +208,26 @@ export class RetroView {
       </section>`;
   }
 
-  _stopForceAnimations() {
+  activate() {
+    this._startForceAnimations();
+  }
+
+  deactivate() {
+    this._stopForceAnimations();
+  }
+
+  _cancelForceRaf() {
     if (this._forceRaf) {
       cancelAnimationFrame(this._forceRaf);
       this._forceRaf = null;
+    }
+  }
+
+  _stopForceAnimations() {
+    this._cancelForceRaf();
+    if (this._forceObserver) {
+      this._forceObserver.disconnect();
+      this._forceObserver = null;
     }
   }
 
@@ -220,14 +235,33 @@ export class RetroView {
     this._stopForceAnimations();
     if (typeof window === "undefined" || !window.requestAnimationFrame) return;
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const fieldGuests = this.container.querySelectorAll(".field-map-svg .field-guest");
-    if (fieldGuests.length) {
-      this._forceRaf = this._animateFieldMap([...fieldGuests]);
-      return;
-    }
-    const constellation = this.container.querySelector(".constellation-svg");
-    if (constellation) {
-      this._forceRaf = this._animateConstellation(constellation);
+    const fieldGuests = this.container?.querySelectorAll(".field-map-svg .field-guest");
+    const fieldSvg = fieldGuests?.length ? this.container?.querySelector(".field-map-svg") : null;
+    const constellation = !fieldSvg ? this.container?.querySelector(".constellation-svg") : null;
+    const targetSvg = fieldSvg || constellation;
+    if (!targetSvg) return;
+
+    const run = () => {
+      if (this._forceRaf) return;
+      if (fieldSvg) {
+        this._forceRaf = this._animateFieldMap([...fieldGuests]);
+      } else if (constellation) {
+        this._forceRaf = this._animateConstellation(constellation);
+      }
+    };
+
+    if (typeof window.IntersectionObserver === "function") {
+      this._forceObserver = new window.IntersectionObserver(
+        (entries) => {
+          const isVisible = entries.some((entry) => entry.isIntersecting);
+          if (isVisible) run();
+          else this._cancelForceRaf();
+        },
+        { threshold: 0.05 },
+      );
+      this._forceObserver.observe(targetSvg);
+    } else {
+      run();
     }
   }
 
@@ -596,10 +630,10 @@ export class RetroView {
   }
 
   _playInterview(fileId) {
-    this._playInterviewAt(fileId, 0);
+    this._playInterviewAt(fileId, 0, { isBridge: false });
   }
 
-  _playInterviewAt(fileId, startSec = 0) {
+  _playInterviewAt(fileId, startSec = 0, { isBridge = false } = {}) {
     const it = this._getInterviews().find((row) => String(row.file_id) === String(fileId));
     if (!it) return;
     const num = String(it.number ?? "").padStart(2, "0");
@@ -609,7 +643,9 @@ export class RetroView {
       mediaUrl: it.media_url || "",
       startSec,
       speaker: it.guest || "",
-      provenance: "Naruhodo Entrevista · relação sugerida, não é citação",
+      provenance: isBridge
+        ? "Naruhodo Entrevista · relação sugerida, não é citação"
+        : "Naruhodo Entrevista · áudio oficial do feed",
     });
   }
 
@@ -1019,7 +1055,7 @@ export class RetroView {
 
   _bindBridgeActions(scope) {
     scope.querySelectorAll("[data-bridge-play]").forEach((btn) => {
-      const activate = () => this._playInterviewAt(btn.dataset.bridgePlay, Number(btn.dataset.bridgeSec || 0));
+      const activate = () => this._playInterviewAt(btn.dataset.bridgePlay, Number(btn.dataset.bridgeSec || 0), { isBridge: true });
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         activate();
@@ -1083,7 +1119,6 @@ export class RetroView {
       <!-- TRACK · NARUHODO ENTREVISTA (SÉRIE PARALELA) -->
       <section id="retro-entrevistas" class="retro-band retro-band-entrevistas">
         <div class="retro-inner">
-          <p class="retro-kicker kicker-lime">SÉRIE PARALELA · NARUHODO ENTREVISTA · DESDE ${escapeHtml(firstMonthYear.toUpperCase())}</p>
           <h2 class="retro-h2">${total} convidados, ${totalHours}h: o microfone aberto da década</h2>
           <p class="retro-lead">
             Desde setembro de 2023 o Naruhodo abriu uma segunda bancada para conversas com cientistas brasileiros e brasileiras.
@@ -1430,7 +1465,6 @@ export class RetroView {
         <div class="retro-inner">
           <div class="retro-hero-grid">
             <div>
-              <p class="retro-kicker kicker-lime">SÉRIE PRINCIPAL · EPISÓDIOS TEMÁTICOS · 2016–2026</p>
               <h1 class="retro-h1">10 anos perguntando “por quê?”</h1>
               <p class="retro-lead">
                 De #1 (7,6 min) sobre chá de camomila a #481 (56 min) sobre limerência: uma década de Ken Fujioka &amp; Altay de Souza
@@ -1503,7 +1537,6 @@ export class RetroView {
       <!-- CAPÍTULO 01 · A EVOLUÇÃO & AS VOZES -->
       <section id="retro-ch1" class="retro-band retro-band-paper">
         <div class="retro-inner">
-          <p class="retro-kicker kicker-hanko">CAPÍTULO 01 · A EVOLUÇÃO &amp; AS VOZES</p>
           <h2 class="retro-h2">De pílulas de 12 minutos a aulas de 1 hora</h2>
           <p class="retro-lead">
             A duração média cresceu 4,6× entre 2016 e 2026 — e a participação de Altay subiu de ${d.altayFirstYearPct}% para ${d.altayLastYearPct}% à medida que o programa ganhou profundidade científica.
@@ -1554,7 +1587,6 @@ export class RetroView {
       <!-- CAPÍTULO 02 · O DNA CIENTÍFICO -->
       <section id="retro-ch2" class="retro-band retro-band-cobalt">
         <div class="retro-inner">
-          <p class="retro-kicker kicker-lime">CAPÍTULO 02 · O DNA CIENTÍFICO</p>
           <div class="cobalt-grid">
             <article class="cobalt-card cobalt-card-peak">
               <div class="aristotle-num">${topConcept.mentions}×</div>
@@ -1588,7 +1620,6 @@ export class RetroView {
       <!-- CAPÍTULO 03 · A REDE SECRETA -->
       <section id="retro-ch3" class="retro-band retro-band-ink">
         <div class="retro-inner">
-          <p class="retro-kicker kicker-lime">CAPÍTULO 03 · A REDE SECRETA</p>
           <h2 class="retro-h2">${d.verifiedPct}% das citações confirmadas — e +${d.citationsAudio} novas descobertas</h2>
           <p class="retro-lead">
             Partindo do mapa original de Patrick Natan, cruzamos todas as ${d.episodes} transcrições e notas para conferir citações, revelar episódios com temas irmãos nunca citados e unir programas que usam os mesmos estudos.
@@ -1651,7 +1682,6 @@ export class RetroView {
       <!-- CAPÍTULO 04 · ARQUIVO VIVO, BUSCA & TRILHAS -->
       <section id="retro-ch4" class="retro-band retro-band-paper">
         <div class="retro-inner">
-          <p class="retro-kicker kicker-hanko">CAPÍTULO 04 · ARQUIVO VIVO, BUSCA &amp; TRILHAS</p>
           <h2 class="retro-h2">Pergunte em português natural. Ouça no segundo exato.</h2>
 
           <form id="retroSearchForm" class="retro-search-bar" role="search">
