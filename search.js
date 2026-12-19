@@ -160,6 +160,11 @@ const storiesModal = new StoriesModal({
     window.location.hash = "#grafo";
     navigateToTab("grafo");
   },
+  onOpenInterviews: () => {
+    window.location.hash = "#retro-entrevistas";
+    navigateToTab("retrospectiva");
+    retroView?.openInterviews();
+  },
   onLaunchTrail: launchTrail,
 });
 

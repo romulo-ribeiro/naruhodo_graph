@@ -140,6 +140,10 @@ export class RetroView {
     onCoversReady(() => this._render());
   }
 
+  openInterviews() {
+    this._setTrack("interviews", { updateHash: true, scroll: true });
+  }
+
   _setTrack(track, { updateHash = true, scroll = true } = {}) {
     const next = track === "interviews" ? "interviews" : "theme";
     this.track = next;

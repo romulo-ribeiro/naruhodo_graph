@@ -1,6 +1,23 @@
 import { coverImgHtml, getShowCoverUrl, onCoversReady } from "../covers.js";
+import {
+  DEFAULT_INTERVIEW_SUMMARY,
+  INTERVIEW_FIELDS,
+  loadInterviewBridges,
+  loadInterviews,
+} from "../interviews.js";
 import { defaultLiveStats, loadLiveStats } from "../liveStats.js";
 import { escapeHtml } from "../utils.js";
+
+const TOTAL_STORIES = 6;
+const LAST_INDEX = TOTAL_STORIES - 1;
+const PT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+function formatMonthYearPt(isoDate) {
+  const m = String(isoDate || "").match(/^(\d{4})-(\d{2})/);
+  if (!m) return "";
+  const monthIdx = Number(m[2]) - 1;
+  return PT_MONTHS[monthIdx] ? `${PT_MONTHS[monthIdx]}/${m[1]}` : m[1];
+}
 
 const STORY_TOPICS = {
   habitos: {
@@ -50,11 +67,12 @@ const STORY_TOPICS = {
 };
 
 export class StoriesModal {
-  constructor({ onPlayEpisode, onOpenGraph, onLaunchTrail }) {
+  constructor({ onPlayEpisode, onOpenGraph, onOpenInterviews, onLaunchTrail }) {
     this.overlay = document.getElementById("storiesOverlay");
     this.device = document.getElementById("storyDevice");
     this.onPlayEpisode = onPlayEpisode;
     this.onOpenGraph = onOpenGraph;
+    this.onOpenInterviews = onOpenInterviews;
     this.onLaunchTrail = onLaunchTrail;
 
     this.index = 0;
@@ -63,13 +81,10 @@ export class StoriesModal {
     this.selectedTopic = "habitos";
     this.shareNotice = "";
     this.stats = defaultLiveStats();
+    this.interviewData = null;
+    this.bridgeData = null;
 
-    loadLiveStats().then((live) => {
-      this.stats = live;
-      if (this.overlay && !this.overlay.hidden) {
-        this._render();
-      }
-    });
+    this._hydrateData();
     onCoversReady(() => {
       if (this.overlay && !this.overlay.hidden) {
         this._render();
@@ -93,18 +108,33 @@ export class StoriesModal {
     });
   }
 
-  open(startIndex = 0) {
-    if (!this.overlay) return;
-    this.index = Math.max(0, Math.min(4, startIndex));
-    this.overlay.hidden = false;
-    document.body.style.overflow = "hidden";
-    this._render();
-    loadLiveStats().then((live) => {
-      this.stats = live;
+  _hydrateData() {
+    const rerenderIfOpen = () => {
       if (this.overlay && !this.overlay.hidden) {
         this._render();
       }
+    };
+    loadLiveStats().then((live) => {
+      this.stats = live;
+      rerenderIfOpen();
     });
+    loadInterviews().then((data) => {
+      this.interviewData = data;
+      rerenderIfOpen();
+    });
+    loadInterviewBridges().then((data) => {
+      this.bridgeData = data;
+      rerenderIfOpen();
+    });
+  }
+
+  open(startIndex = 0) {
+    if (!this.overlay) return;
+    this.index = Math.max(0, Math.min(LAST_INDEX, startIndex));
+    this.overlay.hidden = false;
+    document.body.style.overflow = "hidden";
+    this._render();
+    this._hydrateData();
     onCoversReady(() => {
       if (this.overlay && !this.overlay.hidden) {
         this._render();
@@ -119,7 +149,7 @@ export class StoriesModal {
   }
 
   next() {
-    if (this.index < 4) {
+    if (this.index < LAST_INDEX) {
       this.index += 1;
       this._render();
     }
@@ -134,16 +164,19 @@ export class StoriesModal {
 
   _render() {
     if (!this.device) return;
-    const themes = ["theme-paper", "theme-cobalt", "theme-ink", "theme-ink", "theme-paper"];
+    const themes = ["theme-paper", "theme-cobalt", "theme-ink", "theme-ink", "theme-cobalt", "theme-paper"];
     this.device.className = `story-device ${themes[this.index]}`;
 
-    const prog = [0, 1, 2, 3, 4]
+    const prog = Array.from({ length: TOTAL_STORIES }, (_, i) => i)
       .map((i) => `<span class="story-prog-seg ${i <= this.index ? "is-done" : ""}"></span>`)
       .join("");
 
     let bodyHtml = "";
     let ctaHtml = "";
     const d = this.stats || defaultLiveStats();
+    const isum = this.interviewData?.summary || DEFAULT_INTERVIEW_SUMMARY;
+    const bsum = this.bridgeData?.summary || null;
+    const interviewHoursPt = String(isum.total_hours ?? 131.7).replace(".", ",");
 
     if (this.index === 0) {
       const showCover = getShowCoverUrl();
@@ -162,7 +195,8 @@ export class StoriesModal {
           <div><strong style="font-family:var(--font-display);font-size:1.75rem">${d.citationsTotal.toLocaleString("pt-BR")}</strong><div style="font-size:0.78rem;color:var(--zine-text-paper-muted)">citações conferidas</div></div>
           <div><strong style="font-family:var(--font-display);font-size:1.75rem">${d.frameworks}</strong><div style="font-size:0.78rem;color:var(--zine-text-paper-muted)">conceitos mapeados</div></div>
         </div>
-        <p style="font-family:var(--font-quote);font-style:italic;font-weight:700;color:var(--zine-text-paper-muted);margin:0">“De #1 (7,6 min) a #481 (56 min) — toque para percorrer 10 anos de perguntas.”</p>`;
+        <p style="font-family:var(--font-quote);font-style:italic;font-weight:700;color:var(--zine-text-paper-muted);margin:0">“De #1 (7,6 min) a #481 (56 min) — toque para percorrer 10 anos de perguntas.”</p>
+        <p style="font-family:var(--font-mono);font-size:0.68rem;font-weight:700;color:var(--zine-text-paper-muted);margin:0">+ ${Number(isum.total ?? 82)} convidados em Naruhodo Entrevista (${escapeHtml(interviewHoursPt)}h · série paralela)</p>`;
       ctaHtml = `<button type="button" class="story-cta-btn" data-story-next>COMEÇAR HISTÓRIA →</button>`;
     } else if (this.index === 1) {
       const top = d.topConcept;
@@ -249,6 +283,48 @@ export class StoriesModal {
           <p style="margin:0;font-size:0.84rem;color:#c5ccd9">Sobre o mapa de Patrick Natan (${d.verifiedPct}% confirmadas), o áudio resgatou 3 citações reais do #467 e revelou ${d.bridgesCount} pares de temas irmãos — como #${escapeHtml(br.nodeA)} (${escapeHtml(br.titleA)}) e #${escapeHtml(br.nodeB)} (${escapeHtml(br.titleB)}).</p>
         </div>`;
       ctaHtml = `<button type="button" class="story-cta-btn" data-story-graph>EXPLORAR MAPA COMPLETO</button>`;
+    } else if (this.index === 4) {
+      const total = Number(isum.total ?? 82);
+      const avgMin = Math.round(Number(isum.avg_minutes ?? 96));
+      const firstMonthYear = formatMonthYearPt(isum.first_date) || "set/2023";
+      const fieldsSorted = [...(isum.by_field || [])].sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
+      const maxFieldCount = Math.max(1, Number(fieldsSorted[0]?.count || 1));
+      const fieldBarsHtml = fieldsSorted
+        .map((row) => {
+          const meta = INTERVIEW_FIELDS[row.field] || INTERVIEW_FIELDS.outros;
+          const pct = Math.min(100, Math.round((Number(row.count || 0) / maxFieldCount) * 1000) / 10);
+          const hrsPt = String(row.hours ?? 0).replace(".", ",");
+          return `<div><div class="concept-bar-top"><span>${escapeHtml(meta.short || row.label)}</span><span class="concept-bar-val">${Number(row.count || 0)} (${escapeHtml(hrsPt)}h)</span></div><div class="concept-bar-track"><div class="concept-bar-fill" style="width:${pct}%;background:${meta.color}"></div></div></div>`;
+        })
+        .join("");
+
+      const degMap = new Map((isum.by_degree || []).map((r) => [r.key, Number(r.count || 0)]));
+      const phdCount = degMap.get("doutorado") ?? 0;
+      const profCount = degMap.get("professor") ?? 0;
+      const topInstText = (isum.by_institution || [])
+        .slice(0, 3)
+        .map((i) => `${escapeHtml(i.name)} (${Number(i.count || 0)})`)
+        .join(" · ");
+      const bridgeLine = bsum
+        ? `<div style="font-family:var(--font-mono);font-size:0.66rem;color:var(--zine-lime)">Pontes sugeridas: ${Number(bsum.concepts_bridged || 0)} conceitos · ${Number(bsum.theme_episodes_linked || 0)} episódios regulares (não é citação)</div>`
+        : "";
+
+      bodyHtml = `
+        <p class="retro-kicker kicker-lime" style="margin:0">SÉRIE PARALELA · DESDE ${escapeHtml(firstMonthYear.toUpperCase())}</p>
+        <div style="font-family:var(--font-display);font-weight:800;font-size:4.2rem;line-height:0.92;color:var(--zine-lime);letter-spacing:-0.04em">${total}</div>
+        <h2 style="font-family:var(--font-display);font-weight:800;font-size:1.55rem;line-height:1.12;margin:0">convidados em ${escapeHtml(interviewHoursPt)}h de conversa</h2>
+        <p style="margin:0;color:#dbe4ff;font-size:0.88rem">Duração média de ${avgMin} min · fora das métricas dos ${d.episodes} episódios temáticos.</p>
+        <div style="padding:0.9rem;border-radius:14px;background:var(--zine-cobalt-deep);border:1px solid var(--zine-cobalt-border);display:flex;flex-direction:column;gap:0.6rem">
+          <div style="font-family:var(--font-mono);font-size:0.62rem;color:#a8b8e8;font-weight:700">ÁREAS DE ATUAÇÃO · ESCALA PROPORCIONAL</div>
+          ${fieldBarsHtml}
+        </div>
+        <div style="padding:0.85rem 0.95rem;border-radius:12px;background:var(--zine-cobalt-deep);border:1px solid var(--zine-cobalt-border);display:flex;flex-direction:column;gap:0.35rem">
+          <div style="font-family:var(--font-mono);font-size:0.62rem;color:#a8b8e8;font-weight:700">FORMAÇÃO, INSTITUIÇÕES &amp; PONTES</div>
+          <div style="font-size:0.82rem;color:#f6f1e6"><strong>${phdCount}</strong> com doutorado · <strong>${profCount}</strong> professores(as)</div>
+          ${topInstText ? `<div style="font-size:0.78rem;color:#dbe4ff">${topInstText}</div>` : ""}
+          ${bridgeLine}
+        </div>`;
+      ctaHtml = `<button type="button" class="story-cta-btn" data-story-interviews>EXPLORAR NARUHODO ENTREVISTA →</button>`;
     } else {
       const topic = STORY_TOPICS[this.selectedTopic] || STORY_TOPICS.habitos;
       const chipsHtml = Object.entries(STORY_TOPICS)
@@ -302,7 +378,7 @@ export class StoriesModal {
       <div>
         <div class="story-progress" aria-hidden="true">${prog}</div>
         <div class="story-chrome">
-          <span class="story-counter">NARUHODO 10Y · 0${this.index + 1}/05</span>
+          <span class="story-counter">NARUHODO 10Y · 0${this.index + 1}/0${TOTAL_STORIES}</span>
           <div class="story-chrome-btns">
             <button type="button" class="story-ctrl-btn" data-story-sound aria-pressed="${this.soundOn}" aria-label="${this.soundOn ? "Silenciar áudio" : "Ativar áudio"}">${this.soundOn ? "SOM ON" : "MUDO"}</button>
             <button type="button" class="story-ctrl-btn" data-story-pause aria-pressed="${this.paused}" aria-label="${this.paused ? "Retomar" : "Pausar"}">${this.paused ? "▶" : "||"}</button>
@@ -315,7 +391,7 @@ export class StoriesModal {
         <div class="story-nav-row">
           <button type="button" class="story-step-btn" data-story-prev ${this.index === 0 ? "disabled" : ""}>‹ ANTERIOR</button>
           <span>USE ← →</span>
-          <button type="button" class="story-step-btn" data-story-next ${this.index === 4 ? "disabled" : ""}>PRÓXIMO ›</button>
+          <button type="button" class="story-step-btn" data-story-next ${this.index === LAST_INDEX ? "disabled" : ""}>PRÓXIMO ›</button>
         </div>
         ${ctaHtml}
       </div>`;
@@ -346,6 +422,10 @@ export class StoriesModal {
     this.device.querySelector("[data-story-graph]")?.addEventListener("click", () => {
       this.close();
       this.onOpenGraph?.();
+    });
+    this.device.querySelector("[data-story-interviews]")?.addEventListener("click", () => {
+      this.close();
+      this.onOpenInterviews?.();
     });
     this.device.querySelector("[data-story-trail]")?.addEventListener("click", (e) => {
       const topic = e.currentTarget.dataset.storyTrail;
