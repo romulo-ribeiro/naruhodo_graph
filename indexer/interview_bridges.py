@@ -1,5 +1,5 @@
 """Build suggested "Convidado <-> tema" bridges between Naruhodo Entrevista and the
-487 theme episodes.
+regular theme episodes (#1–#481, excluding extras).
 
 Two deterministic signals are used, both labelled as *suggested relationships*
 (never citations):
@@ -40,7 +40,6 @@ DEFAULT_INTERVIEWS = Path("data/interviews.json")
 DEFAULT_TRANSCRIPTS_DIR = Path("data/transcripts/whisperx-large-v3-entrevistas")
 DEFAULT_CONCEPT_LIFELINES = Path("data/concept_lifelines.json")
 DEFAULT_THEME_DB = Path("data/naruhodo_full.db")
-DEFAULT_CATALOG = Path("data/catalog_full.json")
 DEFAULT_OUTPUT = Path("data/interview_bridges.json")
 
 EXCERPT_MAX_CHARS = 240
@@ -58,10 +57,27 @@ DISCLAIMER = (
 )
 METHODOLOGY = (
     "Conceitos curados (padrões determinísticos de indexer/concept_lifelines.py) aplicados "
-    "ao texto transcrito das entrevistas e cruzados com as menções nos 487 episódios temáticos; "
-    "para temas fora desse conjunto, similaridade TF-IDF entre a fala do convidado e as "
-    "passagens dos episódios temáticos. Tudo é relação sugerida, nunca evidência de citação."
+    "ao texto transcrito das entrevistas e cruzados com as menções nos episódios temáticos regulares "
+    "(#1–#481, excluindo extras); para temas fora desse conjunto, similaridade TF-IDF entre a fala "
+    "do convidado e as passagens dos episódios temáticos regulares. Tudo é relação sugerida, nunca "
+    "evidência de citação."
 )
+
+EXTRA_TITLE_RE = re.compile(r"^\s*Naruhodo\s+Extra\b", re.IGNORECASE)
+
+
+def _is_extra_episode(
+    episode_number: object,
+    file_id: str | None = None,
+    title: str | None = None,
+) -> bool:
+    if episode_number is None:
+        return True
+    if str(file_id or "").strip().lower().startswith("extra"):
+        return True
+    if EXTRA_TITLE_RE.match(str(title or "")):
+        return True
+    return False
 
 PORTUGUESE_STOPWORDS = frozenset(
     """
@@ -159,6 +175,12 @@ def aggregate_theme_side(concept_lifelines: dict | None) -> dict[str, dict]:
             fid = str(mention.get("file_id") or mention.get("episode_number") or "")
             if not fid:
                 continue
+            if _is_extra_episode(
+                mention.get("episode_number"),
+                fid,
+                mention.get("episode_title"),
+            ):
+                continue
             slot = episodes.setdefault(
                 fid,
                 {
@@ -197,7 +219,7 @@ def aggregate_theme_side(concept_lifelines: dict | None) -> dict[str, dict]:
             "label": concept.get("label") or cid,
             "category": concept.get("category") or "",
             "episodes_count": len(episodes),
-            "mentions_count": int(concept.get("total_mentions") or 0),
+            "mentions_count": sum(ep["mentions"] for ep in episodes.values()),
             "top_episodes": top,
         }
     return theme
@@ -215,18 +237,18 @@ def load_theme_corpus(db_path: Path) -> dict[str, dict]:
                r.episode_number, r.graph_node_id, r.title, r.pub_date, r.media_url
         FROM evidence e
         JOIN recordings r ON r.guid = e.recording_guid
-        WHERE e.kind = 'passage' AND COALESCE(e.is_boilerplate, 0) = 0
+        WHERE e.kind = 'passage'
+          AND COALESCE(e.is_boilerplate, 0) = 0
+          AND r.episode_number IS NOT NULL
         """
     ).fetchall()
     conn.close()
 
-    extra_by_guid = _load_extra_file_ids()
     corpus: dict[str, dict] = {}
     for row in rows:
-        if row["episode_number"] is not None:
-            fid = str(row["episode_number"])
-        else:
-            fid = extra_by_guid.get(str(row["guid"])) or str(row["guid"])
+        fid = str(row["episode_number"])
+        if _is_extra_episode(row["episode_number"], fid, row["title"]):
+            continue
         doc = corpus.setdefault(
             fid,
             {
@@ -245,25 +267,6 @@ def load_theme_corpus(db_path: Path) -> dict[str, dict]:
     for doc in corpus.values():
         doc["text"] = " ".join(doc["text"])
     return corpus
-
-
-def _load_extra_file_ids() -> dict[str, str]:
-    """Map recording guid -> catalog file_id for episodes without an episode number (extras)."""
-    catalog = _load_json(DEFAULT_CATALOG)
-    result: dict[str, str] = {}
-    if not isinstance(catalog, list):
-        return result
-    for row in catalog:
-        if not isinstance(row, dict):
-            continue
-        number = row.get("number")
-        if number is not None:
-            continue
-        guid = str(row.get("guid") or "")
-        fid = str(row.get("file_id") or "")
-        if guid and fid:
-            result[guid] = fid
-    return result
 
 
 def transcript_text(segments: list[dict]) -> str:

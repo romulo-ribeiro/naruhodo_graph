@@ -393,3 +393,80 @@ def test_compute_keyword_bridges_stopword_only_returns_empty_tuples() -> None:
         {"theme-1": {"text": "de que para com"}},
     )
     assert result == ({}, {})
+
+
+def test_interview_bridges_excludes_extra_episodes(tmp_path: Path) -> None:
+    """Extra episodes must never appear in bridges, while regular episodes (even without graph_node_id) stay."""
+    paths = _write_bridge_fixture(tmp_path)
+    # Add an extra episode with very high lexical overlap + a regular #480 without graph_node_id
+    conn = sqlite3.connect(str(paths["db"]))
+    conn.execute(
+        "INSERT INTO recordings (guid, episode_number, graph_node_id, title, pub_date, media_url) VALUES (?,?,?,?,?,?)",
+        ("g-extra-4", None, None, "Naruhodo Extra - Inovação farmacêutica", "Mon, 1 May 2023 00:00:00 +0000", "https://cdn.simplecast.com/audio/extra4.mp3"),
+    )
+    conn.execute(
+        "INSERT INTO recordings (guid, episode_number, graph_node_id, title, pub_date, media_url) VALUES (?,?,?,?,?,?)",
+        ("g480", 480, None, "Naruhodo #480 - Por que nos coçamos?", "Mon, 1 Dec 2025 00:00:00 +0000", "https://cdn.simplecast.com/audio/480.mp3"),
+    )
+    conn.execute(
+        "INSERT INTO evidence (recording_guid, kind, search_text, is_boilerplate) VALUES (?,?,?,?)",
+        ("g-extra-4", "passage", "memoria sono neurociencia aprendizado efeito placebo placebo aristoteles causas", 0),
+    )
+    conn.execute(
+        "INSERT INTO evidence (recording_guid, kind, search_text, is_boilerplate) VALUES (?,?,?,?)",
+        ("g480", "passage", "causas aristoteles efeito placebo memoria sono neurociencia", 0),
+    )
+    conn.commit()
+    conn.close()
+
+    # Add an extra-episode mention and a regular #480 mention into concept_lifelines.json
+    lifelines = json.loads(paths["lifelines"].read_text(encoding="utf-8"))
+    assert lifelines.get("concepts")
+    lifelines["concepts"][0]["mentions"].extend(
+        [
+            {
+                "file_id": "extra-04",
+                "episode_number": None,
+                "graph_node_id": None,
+                "episode_title": "Naruhodo Extra - Inovação farmacêutica",
+                "pub_year": 2023,
+                "media_url": "https://cdn.simplecast.com/audio/extra4.mp3",
+                "start_sec": 10.0,
+                "end_sec": 20.0,
+                "speaker": "Altay",
+                "excerpt": "Menção em episódio extra",
+            },
+            {
+                "file_id": "480",
+                "episode_number": 480,
+                "graph_node_id": None,
+                "episode_title": "Naruhodo #480 - Por que nos coçamos?",
+                "pub_year": 2025,
+                "media_url": "https://cdn.simplecast.com/audio/480.mp3",
+                "start_sec": 30.0,
+                "end_sec": 45.0,
+                "speaker": "Altay",
+                "excerpt": "Menção em episódio regular 480 sem graph_node_id",
+            },
+        ]
+    )
+    _write_json(paths["lifelines"], lifelines)
+
+    payload = build_interview_bridges(
+        interviews_path=paths["interviews"],
+        transcripts_dir=paths["transcripts"],
+        concept_lifelines_path=paths["lifelines"],
+        theme_db_path=paths["db"],
+    )
+
+    concept_eps = [ep for c in payload["concepts"] for ep in c.get("theme_episodes") or []]
+    guest_eps = [ep for g in payload["guests"] for ep in g.get("related_theme_episodes") or []]
+    for ep in concept_eps + guest_eps:
+        assert ep.get("episode_number") is not None
+        assert not str(ep.get("file_id") or "").lower().startswith("extra")
+        assert not str(ep.get("episode_title") or "").lower().startswith("naruhodo extra")
+
+    assert any(ep.get("episode_number") == 480 for ep in concept_eps)
+    # Extra mentions should not inflate theme_mentions beyond actual counted regular episodes
+    for c in payload["concepts"]:
+        assert c["theme_mentions"] >= len(c["theme_episodes"])
