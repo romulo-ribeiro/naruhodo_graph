@@ -20,7 +20,6 @@ export class SearchView {
     this.form = document.getElementById("searchForm");
     this.input = document.getElementById("searchInput");
     this.modeSelect = document.getElementById("modeSelect");
-    this.speakerSelect = document.getElementById("speakerSelect");
     this.statusBanner = document.getElementById("statusBanner");
     this.aiAdvisorBox = document.getElementById("aiAdvisorBox");
     this.resultsGrid = document.getElementById("resultsGrid");
@@ -28,6 +27,7 @@ export class SearchView {
     this.referencesList = document.getElementById("referencesList");
     this.passagesCount = document.getElementById("passagesCount");
     this.referencesCount = document.getElementById("referencesCount");
+    this.selectedSpeaker = "";
     this.lastSearch = { query: "", speaker: "" };
 
     this._bind();
@@ -36,32 +36,35 @@ export class SearchView {
   _bind() {
     this.form?.addEventListener("submit", (e) => {
       e.preventDefault();
-      this.runSearch(this.input.value, this.modeSelect.value, this.speakerSelect.value);
-    });
-
-    this.speakerSelect?.addEventListener("change", () => {
-      if (this.input.value.trim()) {
-        this.runSearch(this.input.value, this.modeSelect.value, this.speakerSelect.value);
-      }
+      this.runSearch(this.input.value, this.modeSelect.value, this.selectedSpeaker);
     });
 
     document.querySelectorAll("#view-busca .chip[data-q]").forEach((chip) => {
       chip.addEventListener("click", () => {
         this.input.value = chip.dataset.q || "";
-        this.runSearch(this.input.value, this.modeSelect.value, this.speakerSelect.value);
+        this.runSearch(this.input.value, this.modeSelect.value, this.selectedSpeaker);
       });
     });
 
     document.querySelectorAll("#speakerPills .pill-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const val = btn.dataset.speaker || "";
-        this.speakerSelect.value = val;
+        this.selectedSpeaker = val;
         this._syncSpeakerPills(val);
+        this._syncSpeakerUrl(val);
         if (this.input.value.trim()) {
           this.runSearch(this.input.value, this.modeSelect.value, val);
         }
       });
     });
+  }
+
+  _syncSpeakerUrl(val) {
+    const params = new window.URLSearchParams(window.location.search);
+    if (val) params.set("speaker", val);
+    else params.delete("speaker");
+    const hash = window.location.hash || "#busca";
+    window.history.replaceState(null, "", `?${params.toString()}${hash}`);
   }
 
   _syncSpeakerPills(val) {
@@ -107,7 +110,7 @@ export class SearchView {
 
     const excerpt = document.createElement("p");
     excerpt.className = "excerpt";
-    excerpt.textContent = clipExcerpt(hit.excerpt, 280);
+    excerpt.textContent = clipExcerpt(hit.excerpt, 240);
 
     const actions = document.createElement("div");
     actions.className = "card-actions";
@@ -136,7 +139,7 @@ export class SearchView {
       const detailBtn = document.createElement("button");
       detailBtn.type = "button";
       detailBtn.className = "btn btn-secondary btn-sm";
-      detailBtn.textContent = "Ficha do episódio";
+      detailBtn.textContent = "Abrir episódio";
       detailBtn.addEventListener("click", () => this.overlays.openEpisode(fid));
       actions.appendChild(detailBtn);
     }
@@ -196,15 +199,10 @@ export class SearchView {
       momentsBox.appendChild(list);
     }
 
-    const foot = document.createElement("div");
-    foot.className = "card-footnote";
-    foot.textContent = "Trecho transcrito do áudio do episódio.";
-
     const epKey = hit.file_id ?? hit.episode_number;
     const coverImg = coverImgEl(epKey, hit.episode_title, "md");
     const children = [meta, title, excerpt, actions];
     if (momentsBox) children.push(momentsBox);
-    children.push(foot);
 
     if (coverImg) {
       const row = document.createElement("div");
@@ -212,7 +210,7 @@ export class SearchView {
       const coverBtn = document.createElement("button");
       coverBtn.type = "button";
       coverBtn.className = "ep-cover-btn";
-      coverBtn.setAttribute("aria-label", `Abrir ficha: ${hit.episode_title || `#${epKey}`}`);
+      coverBtn.setAttribute("aria-label", `Abrir episódio: ${hit.episode_title || `#${epKey}`}`);
       coverBtn.appendChild(coverImg);
       if (fid) coverBtn.addEventListener("click", () => this.overlays.openEpisode(fid));
       const body = document.createElement("div");
@@ -301,10 +299,6 @@ export class SearchView {
       actions.appendChild(graphLink);
     }
 
-    const foot = document.createElement("div");
-    foot.className = "card-footnote";
-    foot.textContent = "Listada nas notas publicadas do episódio.";
-
     const epKey = hit.file_id ?? hit.episode_number;
     const coverImg = coverImgEl(epKey, hit.episode_title, "md");
     if (coverImg) {
@@ -313,16 +307,16 @@ export class SearchView {
       const coverBtn = document.createElement("button");
       coverBtn.type = "button";
       coverBtn.className = "ep-cover-btn";
-      coverBtn.setAttribute("aria-label", `Abrir ficha: ${hit.episode_title || `#${epKey}`}`);
+      coverBtn.setAttribute("aria-label", `Abrir episódio: ${hit.episode_title || `#${epKey}`}`);
       coverBtn.appendChild(coverImg);
       if (epKey != null) coverBtn.addEventListener("click", () => this.overlays.openEpisode(String(epKey)));
       const body = document.createElement("div");
       body.className = "ep-entry-body";
-      body.append(meta, title, epSub, noteBox, actions, foot);
+      body.append(meta, title, epSub, noteBox, actions);
       row.append(coverBtn, body);
       card.appendChild(row);
     } else {
-      card.append(meta, title, epSub, noteBox, actions, foot);
+      card.append(meta, title, epSub, noteBox, actions);
     }
     return card;
   }
@@ -334,10 +328,10 @@ export class SearchView {
     this.aiAdvisorBox.innerHTML = `
       <div class="ai-advisor-bar">
         <div class="ai-advisor-copy">
-          <strong>Quer um resumo direto apontando onde o assunto é explicado?</strong>
-          <span>Sob demanda: analisa apenas os trechos recuperados sem inventar tempos.</span>
+          <strong>Quer um resumo apontando em que minuto o assunto é explicado?</strong>
+          <span>É só pedir: a gente lê as falas encontradas e destaca os melhores momentos, sem inventar tempos.</span>
         </div>
-        <button type="button" id="runAiSummaryBtn" class="btn btn-secondary btn-sm ai-summary-btn">${ICON_SPARKLES}<span>Resumir e priorizar com IA</span></button>
+        <button type="button" id="runAiSummaryBtn" class="btn btn-secondary btn-sm ai-summary-btn">${ICON_SPARKLES}<span>Montar resumo do que foi dito</span></button>
       </div>
     `;
     this.aiAdvisorBox.querySelector("#runAiSummaryBtn")?.addEventListener("click", () => {
@@ -352,13 +346,13 @@ export class SearchView {
     this.aiAdvisorBox.innerHTML = `
       <div class="ai-advisor-bar ai-advisor-bar-loading">
         <div class="ai-advisor-copy">
-          <strong>Analisando os trechos recuperados…</strong>
-          <span>Consultando síntese ancorada nos tempos exatos do acervo (pode levar alguns segundos).</span>
+          <strong>Lendo as falas encontradas para montar o resumo…</strong>
+          <span>A gente confere os minutos exatos no acervo — pode levar alguns segundos.</span>
         </div>
-        <button type="button" id="runAiSummaryBtn" class="btn btn-secondary btn-sm ai-summary-btn ai-summary-btn-loading" disabled aria-busy="true" aria-label="Gerando resumo com IA">
+        <button type="button" id="runAiSummaryBtn" class="btn btn-secondary btn-sm ai-summary-btn ai-summary-btn-loading" disabled aria-busy="true" aria-label="Montando resumo">
           ${ICON_SPARKLES}
           <span class="ai-summary-spinner" aria-hidden="true"></span>
-          <span>Gerando resumo…</span>
+          <span>Montando resumo…</span>
         </button>
       </div>
     `;
@@ -372,8 +366,8 @@ export class SearchView {
         this.aiAdvisorBox.innerHTML = `
           <div class="ai-advisor-bar">
             <div class="ai-advisor-copy">
-              <strong>Resumo com IA indisponível no momento</strong>
-              <span>${escapeHtml(data?.message || "Os resultados da busca híbrida abaixo continuam disponíveis.")}</span>
+              <strong>Resumo indisponível no momento</strong>
+              <span>O resumo automático não está disponível agora, mas os resultados da busca continuam logo abaixo.</span>
             </div>
             <button type="button" id="retryAiSummaryBtn" class="btn btn-ghost btn-sm ai-summary-btn">${ICON_SPARKLES}<span>Tentar novamente</span></button>
           </div>
@@ -389,8 +383,8 @@ export class SearchView {
       card.className = "ai-summary-card";
       card.innerHTML = `
         <div class="ai-summary-head">
-          <strong>Síntese dos trechos encontrados</strong>
-          <span class="ai-summary-meta">${data.cached ? "Cache local" : "Gerado agora"} · ancorado nos excertos</span>
+          <strong>Resumo baseado nas falas encontradas</strong>
+          <span class="ai-summary-meta">${data.cached ? "Aproveitado de uma consulta anterior" : "Feito agora"} · com os minutos conferidos no áudio</span>
         </div>
         <p class="ai-summary-text">${escapeHtml(data.summary_pt || "")}</p>
         <div class="ai-rec-list"></div>
@@ -427,7 +421,7 @@ export class SearchView {
               endSec: r.end_sec,
               mediaUrl: r.media_url,
               speaker: r.speaker,
-              provenance: "Recomendação da síntese IA",
+              provenance: "Sugestão do resumo",
             });
           });
           row.appendChild(playBtn);
@@ -441,22 +435,27 @@ export class SearchView {
     } catch (err) {
       this.aiAdvisorBox.removeAttribute("aria-busy");
       const errMsg = err?.name === "AbortError"
-        ? "O resumo com IA demorou mais que o esperado. Os modelos gratuitos podem estar lentos; tente novamente."
-        : (err?.message || "A busca híbrida abaixo segue funcionando normalmente.");
+        ? "O resumo demorou mais do que o esperado por aqui. Quer tentar de novo?"
+        : "Não conseguimos montar o resumo agora. A busca abaixo continua funcionando normalmente.";
       this.aiAdvisorBox.innerHTML = `
         <div class="ai-advisor-bar">
           <div class="ai-advisor-copy">
-            <strong>Não foi possível carregar o resumo com IA</strong>
+            <strong>Não foi possível montar o resumo agora</strong>
             <span>${escapeHtml(errMsg)}</span>
           </div>
+          <button type="button" id="retryAiSummaryBtn" class="btn btn-ghost btn-sm ai-summary-btn">${ICON_SPARKLES}<span>Tentar novamente</span></button>
         </div>
       `;
+      this.aiAdvisorBox.querySelector("#retryAiSummaryBtn")?.addEventListener("click", () => {
+        this.runAiAdvisor(query, speaker);
+      });
     }
   }
 
   async runSearch(query, mode = "hybrid", speaker = "") {
     const clean = (query || "").trim();
     const cleanSpeaker = (speaker || "").trim();
+    this.selectedSpeaker = cleanSpeaker;
     this._syncSpeakerPills(cleanSpeaker);
     if (this.aiAdvisorBox) this.aiAdvisorBox.hidden = true;
     if (!clean) {
@@ -514,8 +513,9 @@ export class SearchView {
     } catch (err) {
       this.resultsGrid.hidden = true;
       if (this.aiAdvisorBox) this.aiAdvisorBox.hidden = true;
-      const msg = err?.message && /limite|muitas buscas/i.test(err.message)
-        ? err.message
+      const rateLimited = /limite|muitas buscas/i.test(String(err?.message || ""));
+      const msg = rateLimited
+        ? "Muitas buscas seguidas por aqui. Espere um pouquinho e tente de novo, ou explore o mapa de conexões."
         : "A busca não respondeu agora. Tente novamente em instantes ou explore o mapa de conexões.";
       this.showStatus(msg, true);
     }
@@ -530,8 +530,11 @@ export class SearchView {
       this.modeSelect.value = mode;
     }
     if (speaker) {
-      this.speakerSelect.value = speaker;
+      this.selectedSpeaker = speaker;
       this._syncSpeakerPills(speaker);
+    } else {
+      this.selectedSpeaker = "";
+      this._syncSpeakerPills("");
     }
     if (q) {
       this.input.value = q;

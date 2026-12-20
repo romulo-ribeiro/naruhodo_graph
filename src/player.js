@@ -98,6 +98,13 @@ export class StudioPlayer {
         this._playQueueAt(this.queueIndex + 1);
       }
     });
+
+    this.audio.addEventListener("error", () => {
+      if (this.hintEl) {
+        this.hintEl.textContent =
+          "Não foi possível carregar o áudio oficial agora. Tente novamente em instantes.";
+      }
+    });
   }
 
   playClip(clip, { preserveQueue = false } = {}) {
@@ -178,7 +185,7 @@ export class StudioPlayer {
       this.nextBtn.disabled = this.queueIndex >= this.queue.length - 1;
     }
 
-    this.hintEl.textContent = `Reproduzindo a partir de ${formatTime(start)} · ${provenance} · Permanece ativo ao trocar de aba`;
+    this.hintEl.textContent = `Tocando a partir de ${formatTime(start)} · ${provenance}`;
 
     const seekAndPlay = () => {
       try {

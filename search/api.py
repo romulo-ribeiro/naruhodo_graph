@@ -972,6 +972,7 @@ def create_app(
                 "summary": None,
                 "by_year": [],
                 "catchphrases": [],
+                "editor_interventions": None,
             }
         catchphrases_out: list[dict] = []
         for cp in doc.get("catchphrases") or []:
@@ -986,11 +987,26 @@ def create_app(
                 })
             catchphrases_out.append({**cp, "samples": samples_out})
 
+        editor_raw = doc.get("editor_interventions")
+        editor_out = None
+        if isinstance(editor_raw, dict):
+            speeches_out: list[dict] = []
+            for sp in editor_raw.get("speeches") or []:
+                fid = str(sp.get("file_id") or "")
+                sp_media = direct_media_url(str(sp.get("media_url") or "")) or store.media_url_for(fid)
+                speeches_out.append({
+                    **sp,
+                    "episode_title": sp.get("episode_title") or store.title_for(fid) or f"Naruhodo #{fid}",
+                    "media_url": sp_media,
+                })
+            editor_out = {**editor_raw, "speeches": speeches_out}
+
         return {
             "available": True,
             "summary": doc.get("summary"),
             "by_year": doc.get("by_year") or [],
             "catchphrases": catchphrases_out,
+            "editor_interventions": editor_out,
         }
 
     @app.get("/api/interviews")

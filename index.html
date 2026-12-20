@@ -5,6 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Naruhodo! 10 Anos (2016–2026) — Retrospectiva, Busca em Áudio &amp; Mapa de Conexões</title>
     <meta name="description" content="Retrospectiva interativa de 10 anos do podcast Naruhodo: 487 episódios transcritos, busca em português natural com áudio no segundo exato, mapa de conexões entre episódios e trilhas de estudo.">
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("naruhodo_theme_v1");
+          var theme = saved === "dark" || saved === "light"
+            ? saved
+            : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+        } catch (e) {
+          document.documentElement.dataset.theme = "light";
+        }
+      })();
+    </script>
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,6 +27,7 @@
     <link rel="stylesheet" href="/zine.css">
 </head>
 <body>
+    <a href="#studioMain" class="skip-link">Pular para o conteúdo</a>
     <header class="topbar">
         <div class="reading-progress-track" aria-hidden="true">
             <div id="readingProgressFill" class="reading-progress-fill"></div>
@@ -22,22 +37,32 @@
                 <span class="brand-hanko-mini" aria-hidden="true">10</span>
                 <div>
                     <div class="brand-title"><span class="b9-slash" aria-hidden="true"></span>NARUHODO!</div>
-                    <div id="corpusSummary" class="brand-sub">RETROSPECTIVA 10 ANOS · 2016–2026</div>
+                    <div id="corpusSummary" class="brand-sub">10 ANOS · 2016–2026</div>
                 </div>
             </a>
 
-            <nav class="studio-tabs" aria-label="Navegação principal" role="tablist">
-                <a href="#retrospectiva" class="studio-tab active" data-tab="retrospectiva" role="tab" aria-selected="true">10 Anos</a>
-                <a href="#busca" class="studio-tab" data-tab="busca" role="tab" aria-selected="false">Busca</a>
-                <a href="#grafo" class="studio-tab" data-tab="grafo" role="tab" aria-selected="false">Mapa</a>
-                <a href="#ciencia" class="studio-tab" data-tab="ciencia" role="tab" aria-selected="false">Ciência &amp; Temas</a>
-                <a href="#trilhas" class="studio-tab" data-tab="trilhas" role="tab" aria-selected="false">Trilhas</a>
-                <a href="#metodologia" class="studio-tab" data-tab="metodologia" role="tab" aria-selected="false">Metodologia</a>
+            <nav id="studioNav" class="studio-tabs" aria-label="Navegação principal">
+                <a href="#retrospectiva" class="studio-tab active" data-tab="retrospectiva" aria-current="page">10 Anos</a>
+                <a href="#busca" class="studio-tab" data-tab="busca">Busca</a>
+                <a href="#grafo" class="studio-tab" data-tab="grafo">Mapa</a>
+                <a href="#ciencia" class="studio-tab" data-tab="ciencia">Ciência &amp; Temas</a>
+                <a href="#trilhas" class="studio-tab" data-tab="trilhas">Trilhas</a>
+                <a href="#metodologia" class="studio-tab" data-tab="metodologia">Metodologia</a>
             </nav>
 
             <div class="topbar-actions">
-                <button type="button" id="topbarKbdSearch" class="btn-kbd-search" aria-label="Abrir busca rápida (Command ou Control K)">⌘K Buscar</button>
-                <button type="button" id="topbarStoriesBtn" class="btn-stories-launch">Stories 9:16</button>
+                <button type="button" id="themeToggleBtn" class="btn-theme-toggle" aria-label="Alternar para modo escuro" aria-pressed="false" title="Alternar modo claro / escuro">
+                    <svg class="theme-ico-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                    <svg class="theme-ico-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
+                </button>
+                <button type="button" id="topbarStoriesBtn" class="btn-stories-launch" aria-label="Abrir retrospectiva interativa de 10 anos">
+                    <svg class="ui-ico ui-sparkle-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path class="ui-sparkle-main" d="M6.9 1.4c.45 3.05 1.72 4.32 4.77 4.77-3.05.45-4.32 1.72-4.77 4.77-.45-3.05-1.72-4.32-4.77-4.77C5.18 5.72 6.45 4.45 6.9 1.4Z" fill="currentColor"/><path class="ui-sparkle-small" d="M12.35 8.7c.28 1.55.88 2.15 2.43 2.43-1.55.28-2.15.88-2.43 2.43-.28-1.55-.88-2.15-2.43-2.43 1.55-.28 2.15-.88 2.43-2.43Z" fill="currentColor"/></svg>
+                    <span>Retrospectiva</span>
+                </button>
+                <button type="button" id="mobileNavToggleBtn" class="btn-mobile-menu" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="studioNav">
+                    <svg class="menu-ico-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+                    <svg class="menu-ico-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+                </button>
             </div>
         </div>
     </header>
@@ -51,10 +76,10 @@
         <!-- TAB 1: BUSCA NATURAL -->
         <section id="view-busca" class="tab-panel" data-panel="busca" hidden aria-label="Busca de trechos e referências">
             <div class="hero">
-                <h2>Encontre um trecho ou referência do Naruhodo</h2>
+                <h2>Lembrou de uma ideia? A gente encontra o segundo exato.</h2>
                 <p class="hero-lead">
-                    Descreva uma ideia que você lembra — mesmo sem saber o termo técnico ou o título do episódio —
-                    para ouvir o segundo exato no áudio e abrir os artigos citados nas notas.
+                    Escreva a dúvida do jeito que ela veio à cabeça — mesmo sem lembrar o termo técnico ou o número do episódio —
+                    para ouvir a explicação no áudio e abrir os estudos citados nas notas. Atalho: Ctrl/⌘+K.
                 </p>
 
                 <form id="searchForm" class="search-form" role="search">
@@ -64,26 +89,21 @@
                             id="searchInput"
                             name="q"
                             type="search"
-                            placeholder="Ex.: metodologias de mudança de hábitos"
+                            placeholder="Ex.: por que procrastinamos, efeito placebo, protocolo galinha"
                             autocomplete="off"
                             required
                         >
-                        <select id="modeSelect" aria-label="Modo de busca">
+                        <select id="modeSelect" aria-label="Como procurar">
                             <option value="hybrid" selected>Ideia + palavra exata</option>
                             <option value="lexical">Apenas palavra exata</option>
-                            <option value="vector">Apenas afinidade temática</option>
+                            <option value="vector">Apenas por assunto</option>
                         </select>
-                        <select id="speakerSelect" aria-label="Filtrar por apresentador">
-                            <option value="">Todos os locutores</option>
-                            <option value="Altay">Altay de Souza</option>
-                            <option value="Ken">Ken Fujioka</option>
-                        </select>
-                        <button type="submit" id="submitBtn" class="btn btn-primary">Pesquisar</button>
+                        <button type="submit" id="submitBtn" class="btn btn-primary">Buscar</button>
                     </div>
 
                     <div class="search-subbar">
-                        <div id="speakerPills" class="pill-group" role="group" aria-label="Filtro rápido de locutor">
-                            <span class="subbar-label">Locutor:</span>
+                        <div id="speakerPills" class="pill-group" role="group" aria-label="Filtrar por quem fala">
+                            <span class="subbar-label">Quem fala:</span>
                             <button type="button" class="pill-btn active" data-speaker="" aria-pressed="true">Todos</button>
                             <button type="button" class="pill-btn" data-speaker="Altay" aria-pressed="false">Altay</button>
                             <button type="button" class="pill-btn" data-speaker="Ken" aria-pressed="false">Ken</button>
@@ -102,22 +122,24 @@
                 <div id="statusBanner" class="status-banner" role="status" aria-live="polite" hidden></div>
             </div>
 
-            <section id="aiAdvisorBox" class="ai-advisor-box" hidden aria-live="polite"></section>
+            <section id="aiAdvisorBox" class="ai-advisor-box" aria-label="Resumo com IA" hidden aria-live="polite"></section>
 
-            <section id="resultsGrid" class="results-grid" hidden>
+            <section id="resultsGrid" class="results-grid" aria-label="Resultados da busca" hidden>
                 <div class="results-col">
                     <div class="col-header">
-                        <h3>Trecho do episódio</h3>
+                        <h3>Trechos dos episódios</h3>
                         <span id="passagesCount" class="count-pill">0</span>
                     </div>
+                    <p class="muted-sm" style="margin:0 0 0.7rem">Falas transcritas automaticamente para ouvir no segundo exato.</p>
                     <div id="passagesList" class="cards"></div>
                 </div>
 
                 <div class="results-col">
                     <div class="col-header">
-                        <h3>Referência nas notas</h3>
+                        <h3>Referências nas notas</h3>
                         <span id="referencesCount" class="count-pill">0</span>
                     </div>
+                    <p class="muted-sm" style="margin:0 0 0.7rem">Artigos, livros e links listados nas notas oficiais.</p>
                     <div id="referencesList" class="cards"></div>
                 </div>
             </section>
@@ -125,72 +147,97 @@
 
         <!-- TAB 2: MAPA DE CONEXÕES (3-MODE EXPLORER) -->
         <section id="view-grafo" class="tab-panel" data-panel="grafo" hidden aria-label="Mapa de Conexões entre Episódios">
-            <div class="studio-toolbar graph-toolbar-v2">
-                <div class="toolbar-group graph-mode-switcher" role="group" aria-label="Modo de visualização do mapa">
+            <div class="graph-header-bar">
+                <div class="graph-header-copy">
+                    <h2>Mapa de conexões</h2>
+                    <p id="graphHeaderStats" class="graph-header-stats">Carregando conexões entre episódios...</p>
+                </div>
+                <div class="graph-mode-switcher" role="group" aria-label="Modo de visualização do mapa">
                     <button type="button" class="graph-mode-btn active" data-graph-mode="constellation" aria-pressed="true">Constelação</button>
                     <button type="button" class="graph-mode-btn" data-graph-mode="timeline" aria-pressed="false">Linha do Tempo</button>
                     <button type="button" class="graph-mode-btn" data-graph-mode="ego" aria-pressed="false">Foco no Episódio</button>
                 </div>
+            </div>
 
-                <div class="toolbar-group">
-                    <input id="graphSearchInput" type="search" placeholder="Ir para episódio (#363 ou tema)..." aria-label="Buscar episódio no mapa">
+            <div class="graph-command-bar">
+                <div class="graph-search-box" role="search">
+                    <input id="graphSearchInput" type="search" placeholder="Ir para episódio (#363 ou tema)..." aria-label="Buscar episódio no mapa" autocomplete="off">
                     <button type="button" id="graphSearchBtn" class="btn btn-primary btn-sm">Ir</button>
-                    <button type="button" id="graphResetBtn" class="btn btn-secondary btn-sm">Resetar</button>
                 </div>
-
-                <div class="toolbar-group">
-                    <select id="graphBackboneFilter" aria-label="Filtro de episódios exibidos">
-                        <option value="all">Mostrar: Todos os episódios</option>
-                        <option value="hubs5" selected>Principais (5+ conexões)</option>
-                        <option value="top40">Top 40 mais citados</option>
-                    </select>
-                    <select id="graphColorMode" aria-label="Colorir episódios por">
-                        <option value="topic" selected>Cor: Por assunto</option>
-                        <option value="year">Cor: Por ano (2016–2026)</option>
-                    </select>
-                    <select id="graphEgoHops" aria-label="Alcance das conexões" hidden>
-                        <option value="1" selected>Conexões diretas</option>
-                        <option value="2">Até 2 conexões</option>
-                    </select>
-                </div>
-
-                <div class="toolbar-group layer-toggles" role="group" aria-label="Tipos de conexão">
-                    <label class="layer-toggle">
-                        <input type="checkbox" id="layerToggleCitations" checked>
-                        <span class="swatch swatch-solid"></span>
-                        <span>Citações</span>
-                        <span id="layerCountCitations" class="count-pill">0</span>
-                    </label>
-                    <label class="layer-toggle">
-                        <input type="checkbox" id="layerToggleBridges" checked>
-                        <span class="swatch swatch-dashed"></span>
-                        <span>Temas irmãos</span>
-                        <span id="layerCountBridges" class="count-pill">0</span>
-                    </label>
-                    <label class="layer-toggle">
-                        <input type="checkbox" id="layerToggleCocitations" checked>
-                        <span class="swatch swatch-dotted"></span>
-                        <span>Mesmo estudo</span>
-                        <span id="layerCountCocitations" class="count-pill">0</span>
-                    </label>
-                    <label class="layer-toggle" title="Mostrar todas as linhas de citação mesmo sem passar o mouse">
-                        <input type="checkbox" id="graphShowBgEdges">
-                        <span>Mostrar linhas</span>
-                    </label>
-                </div>
-
-                <div class="toolbar-group">
-                    <select id="graphAuditFilter" aria-label="Filtrar origem das citações">
-                        <option value="all">Origem: Todas</option>
-                        <option value="verified">Confirmadas</option>
-                        <option value="discovered">Descobertas no áudio</option>
-                        <option value="unverified">Não confirmadas</option>
-                    </select>
-                    <a id="graphOriginalLink" href="grafo.html" class="btn btn-ghost btn-sm">Mapa original ↗</a>
+                <div class="graph-quick-actions">
+                    <button type="button" id="graphFiltersToggle" class="graph-filters-btn" aria-expanded="false" aria-controls="graphFiltersDrawer">
+                        <span>Filtros e camadas</span>
+                        <span id="graphFiltersBadge" class="graph-filters-badge" hidden></span>
+                        <span class="graph-filters-chevron" aria-hidden="true">▾</span>
+                    </button>
                 </div>
             </div>
 
-            <div id="graphStatusBanner" class="status-banner" hidden></div>
+            <div id="graphFiltersDrawer" class="graph-filters-drawer" hidden>
+                <div class="graph-filters-group">
+                    <span class="graph-filters-label">Exibição</span>
+                    <div class="graph-filters-row">
+                        <select id="graphBackboneFilter" aria-label="Episódios exibidos">
+                            <option value="all">Mostrar: Todos os episódios</option>
+                            <option value="hubs5" selected>Principais (5+ conexões)</option>
+                            <option value="top40">Top 40 mais citados</option>
+                        </select>
+                        <select id="graphEgoHops" aria-label="Alcance das conexões" hidden>
+                            <option value="1" selected>Conexões diretas</option>
+                            <option value="2">Até 2 conexões</option>
+                        </select>
+                        <select id="graphColorMode" aria-label="Colorir episódios por">
+                            <option value="topic" selected>Cor: Por assunto</option>
+                            <option value="year">Cor: Por ano (2016–2026)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="graph-filters-group">
+                    <span class="graph-filters-label">Camadas</span>
+                    <div class="graph-filters-row layer-toggles" role="group" aria-label="Tipos de conexão">
+                        <label class="layer-toggle">
+                            <input type="checkbox" id="layerToggleCitations" checked>
+                            <span class="swatch swatch-solid"></span>
+                            <span>Citações</span>
+                            <span id="layerCountCitations" class="count-pill">0</span>
+                        </label>
+                        <label class="layer-toggle">
+                            <input type="checkbox" id="layerToggleBridges" checked>
+                            <span class="swatch swatch-dashed"></span>
+                            <span>Temas irmãos</span>
+                            <span id="layerCountBridges" class="count-pill">0</span>
+                        </label>
+                        <label class="layer-toggle">
+                            <input type="checkbox" id="layerToggleCocitations" checked>
+                            <span class="swatch swatch-dotted"></span>
+                            <span>Mesmo estudo citado</span>
+                            <span id="layerCountCocitations" class="count-pill">0</span>
+                        </label>
+                        <label class="layer-toggle" title="Mostrar todas as linhas de citação mesmo sem passar o mouse">
+                            <input type="checkbox" id="graphShowBgEdges">
+                            <span>Mostrar linhas</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="graph-filters-group">
+                    <span class="graph-filters-label">Origem e ações</span>
+                    <div class="graph-filters-row">
+                        <select id="graphAuditFilter" aria-label="Origem das citações">
+                            <option value="all">Origem: Todas</option>
+                            <option value="verified">Confirmadas</option>
+                            <option value="discovered">Descobertas no áudio</option>
+                            <option value="unverified">Não confirmadas</option>
+                        </select>
+                        <button type="button" id="graphResetBtn" class="btn btn-secondary btn-sm">Limpar vista</button>
+                        <a id="graphOriginalLink" href="grafo.html" class="btn btn-ghost btn-sm">Grafo original ↗</a>
+                    </div>
+                </div>
+            </div>
+
+            <div id="graphStatusBanner" class="status-banner graph-status-banner" role="status" aria-live="polite" hidden></div>
+            <div id="graphColorLegend" class="graph-color-legend" aria-label="Legenda de cores dos episódios" hidden></div>
 
             <div class="graph-studio-layout">
                 <div class="graph-canvas-card graph-canvas-dark">
@@ -201,78 +248,82 @@
                         <span>Citou (anteriores) →</span>
                     </div>
                     <div id="auditedGraphCanvas" class="graph-canvas"></div>
-                    <div class="graph-hud-controls" role="group" aria-label="Controles de câmera do grafo">
+                    <div class="graph-hud-controls" role="group" aria-label="Controles de zoom do mapa">
                         <button type="button" id="graphZoomInBtn" class="graph-hud-btn" aria-label="Aumentar zoom">+</button>
                         <button type="button" id="graphZoomOutBtn" class="graph-hud-btn" aria-label="Diminuir zoom">−</button>
                         <button type="button" id="graphFitBtn" class="graph-hud-btn" aria-label="Ajustar à tela">↺</button>
                     </div>
-                    <div id="graphHudLegend" class="graph-hud-legend" aria-label="Legenda interativa">
-                        <span><i style="background:#60a5fa"></i>Citou (→)</span>
-                        <span><i style="background:#fbbf24"></i>Citado por (←)</span>
-                        <span><i style="background:#34d399"></i>Descoberta no áudio</span>
-                        <span><i style="background:#c084fc"></i>Tema irmão</span>
-                        <span><i style="background:#2dd4bf"></i>Mesmo estudo</span>
+                    <div id="graphHudLegend" class="graph-hud-legend" aria-label="Legenda das conexões">
+                        <strong class="hud-legend-prefix">Conexões:</strong>
+                        <span><svg class="hud-edge-glyph" viewBox="0 0 22 10" aria-hidden="true" style="color:#60a5fa"><line x1="1" y1="5" x2="16" y2="5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><polyline points="13,2 19,5 13,8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Citou</span>
+                        <span><svg class="hud-edge-glyph" viewBox="0 0 22 10" aria-hidden="true" style="color:#d9f99d"><line x1="6" y1="5" x2="21" y2="5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><polyline points="9,2 3,5 9,8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Citado por</span>
+                        <span><svg class="hud-edge-glyph" viewBox="0 0 22 10" aria-hidden="true" style="color:#34d399"><line x1="1" y1="5" x2="16" y2="5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><polyline points="13,2 19,5 13,8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Descoberta no áudio</span>
+                        <span><svg class="hud-edge-glyph" viewBox="0 0 22 10" aria-hidden="true" style="color:#c084fc"><line x1="1" y1="5" x2="21" y2="5" stroke="currentColor" stroke-width="2.2" stroke-dasharray="5 3" stroke-linecap="round"/></svg>Tema irmão</span>
+                        <span><svg class="hud-edge-glyph" viewBox="0 0 22 10" aria-hidden="true" style="color:#2dd4bf"><line x1="2" y1="5" x2="20" y2="5" stroke="currentColor" stroke-width="2.4" stroke-dasharray="1 4" stroke-linecap="round"/></svg>Mesmo estudo citado</span>
                     </div>
                 </div>
-                <aside id="graphInspector" class="graph-inspector"></aside>
+                <aside id="graphInspector" class="graph-inspector" aria-label="Detalhes do episódio selecionado"></aside>
             </div>
         </section>
 
-        <!-- TAB 3: MAPA DE TEMAS -->
-        <section id="view-atlas" class="tab-panel" data-panel="atlas" hidden aria-label="Mapa de Temas dos Episódios">
-            <div class="studio-toolbar">
-                <form id="atlasQueryForm" class="toolbar-group" style="flex:1">
-                    <input id="atlasQueryInput" type="search" placeholder="Destacar episódios por tema ou pergunta no mapa..." style="flex:1;min-width:220px">
-                    <button type="submit" class="btn btn-primary btn-sm">Destacar</button>
-                    <button type="button" id="atlasClearQueryBtn" class="btn btn-secondary btn-sm">Limpar</button>
-                </form>
-                <div class="toolbar-group">
-                    <button type="button" id="atlasResetZoomBtn" class="btn btn-secondary btn-sm">Resetar zoom</button>
-                    <button type="button" id="atlasRefreshBtn" class="btn btn-ghost btn-sm">Atualizar</button>
-                    <a href="#ciencia" class="btn btn-secondary btn-sm">← Ciência &amp; Temas</a>
-                </div>
-            </div>
-            <div id="atlasContent"></div>
-        </section>
-
-        <!-- TAB 4: CIÊNCIA & TEMAS -->
+        <!-- TAB 3: CIÊNCIA & TEMAS (com sub-aba Mapa de Temas) -->
         <section id="view-ciencia" class="tab-panel" data-panel="ciencia" hidden aria-label="Ciência, Conversa e Ideias Recorrentes">
             <div class="section-header-bar">
                 <div>
-                    <h2>Ciência, Conversa &amp; Ideias Recorrentes</h2>
-                    <p class="muted-sm">Estudos citados nos episódios, 10 anos de conversa entre Ken e Altay, conceitos favoritos e mapa de temas.</p>
+                    <h2>Ciência, conversa e ideias recorrentes</h2>
+                    <p class="muted-sm">Os estudos citados nas notas, dez anos de troca entre Ken e Altay e os conceitos que mais voltam nos episódios.</p>
                 </div>
-                <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-                    <a href="#atlas" class="btn btn-primary btn-sm">Abrir Mapa de Temas →</a>
-                    <button type="button" id="scienceRefreshBtn" class="btn btn-secondary btn-sm">Atualizar</button>
+                <div class="ciencia-subtabs graph-mode-switcher" role="group" aria-label="Subseções de Ciência e Temas">
+                    <button type="button" class="graph-mode-btn active" data-ciencia-sub="overview" aria-pressed="true">Visão geral</button>
+                    <button type="button" class="graph-mode-btn" data-ciencia-sub="atlas" aria-pressed="false">Mapa de Temas</button>
                 </div>
             </div>
 
-            <div class="studio-stack">
-                <section>
-                    <h3 class="section-heading">1. A Ciência por Trás dos Episódios</h3>
-                    <div id="scienceStatsSection"></div>
-                </section>
+            <div id="cienciaSubOverview">
+                <div class="studio-stack">
+                    <section>
+                        <h3 class="section-heading">1. A ciência por trás dos episódios</h3>
+                        <div id="scienceStatsSection"></div>
+                    </section>
 
-                <section>
-                    <h3 class="section-heading">2. Dinâmica Ken &amp; Altay (10 anos)</h3>
-                    <div id="speakerDynamicsSection"></div>
-                </section>
+                    <section>
+                        <h3 class="section-heading">2. A dinâmica entre Ken e Altay</h3>
+                        <div id="speakerDynamicsSection"></div>
+                    </section>
 
-                <section>
-                    <h3 class="section-heading">3. Ideias que Atravessam a Década</h3>
-                    <div id="conceptLifelinesSection"></div>
-                </section>
+                    <section>
+                        <h3 class="section-heading">3. Ideias que atravessam a década</h3>
+                        <div id="conceptLifelinesSection"></div>
+                    </section>
+                </div>
+            </div>
+
+            <div id="cienciaSubAtlas" hidden>
+                <div class="studio-toolbar atlas-toolbar">
+                    <form id="atlasQueryForm" class="atlas-search-form">
+                        <input id="atlasQueryInput" type="search" placeholder="Destacar episódios por tema ou pergunta..." aria-label="Destacar episódios por tema ou pergunta">
+                        <button type="submit" class="btn btn-primary btn-sm">Destacar</button>
+                        <button type="button" id="atlasClearQueryBtn" class="btn btn-secondary btn-sm">Limpar</button>
+                    </form>
+                    <div class="atlas-toolbar-actions">
+                        <select id="atlasColorMode" aria-label="Colorir episódios por">
+                            <option value="topic" selected>Cor: Por assunto</option>
+                            <option value="year">Cor: Por ano (2016–2026)</option>
+                        </select>
+                        <button type="button" id="atlasResetZoomBtn" class="btn btn-secondary btn-sm">Ajustar vista</button>
+                    </div>
+                </div>
+                <div id="atlasContent"></div>
             </div>
         </section>
 
         <!-- TAB 5: TRILHAS DE ESTUDO -->
         <section id="view-trilhas" class="tab-panel" data-panel="trilhas" hidden aria-label="Trilhas de Estudo">
             <div class="hero">
-                <h2>Monte uma Trilha de Estudo com Áudio em Sequência</h2>
+                <h2>Monte uma trilha para ouvir em sequência</h2>
                 <p class="hero-lead">
-                    Digite um tema que você quer entender melhor. Selecionamos trechos de 2–3 minutos em episódios diferentes,
-                    ordenados do básico ao aprofundamento, junto com a lista de leitura citada nas notas.
+                    Conte um assunto que você quer entender melhor. Juntamos trechos curtos de episódios diferentes,
+                    em ordem do básico ao aprofundamento, junto com a lista de leitura citada nas notas.
                 </p>
 
                 <form id="trilhaForm" class="search-form">
@@ -281,6 +332,7 @@
                             id="trilhaInput"
                             type="search"
                             placeholder="Ex.: método científico, causalidade e viés de confirmação"
+                            aria-label="Tema para montar a trilha de estudo"
                             autocomplete="off"
                             required
                         >
@@ -289,10 +341,10 @@
                             <option value="6" selected>6 trechos (~15 min)</option>
                             <option value="8">8 trechos (~20 min)</option>
                         </select>
-                        <button type="submit" class="btn btn-primary">Gerar trilha</button>
+                        <button type="submit" class="btn btn-primary">Montar trilha</button>
                     </div>
                     <div class="examples">
-                        <span>Trilhas sugeridas:</span>
+                        <span>Ideias para começar:</span>
                         <button type="button" class="chip" data-topic="mudança de hábitos e procrastinação">mudança de hábitos e procrastinação</button>
                         <button type="button" class="chip" data-topic="método científico e causalidade">método científico e causalidade</button>
                         <button type="button" class="chip" data-topic="teorema de bayes e tomada de decisão">teorema de Bayes e decisão</button>
@@ -300,7 +352,7 @@
                     </div>
                 </form>
 
-                <div id="trilhaStatus" class="status-banner" hidden></div>
+                <div id="trilhaStatus" class="status-banner" role="status" aria-live="polite" hidden></div>
             </div>
 
             <div id="trilhaResults"></div>
@@ -312,10 +364,11 @@
         </section>
 
         <!-- SHARED REVERSE WORK LOOKUP MODAL -->
-        <section id="workModal" class="work-panel" hidden aria-live="polite">
+        <div id="workBackdrop" class="work-backdrop" hidden></div>
+        <section id="workModal" class="work-panel" hidden role="dialog" aria-modal="true" aria-labelledby="workPanelTitle">
             <div class="work-panel-header">
-                <h2 id="workPanelTitle">Episódios que listam esta referência</h2>
-                <button type="button" id="closeWorkBtn" class="btn-icon" aria-label="Fechar lista">✕</button>
+                <h2 id="workPanelTitle">Episódios que citam esta referência</h2>
+                <button type="button" id="closeWorkBtn" class="btn-icon" aria-label="Fechar lista de episódios">✕</button>
             </div>
             <div id="workMetaBox"></div>
             <ul id="workEpisodesList" class="work-list"></ul>
@@ -324,7 +377,7 @@
 
     <!-- SHARED EPISODE DETAIL DRAWER -->
     <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
-    <aside id="episodeDrawer" class="episode-drawer" hidden aria-label="Detalhes do episódio">
+    <aside id="episodeDrawer" class="episode-drawer" hidden role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
         <div class="drawer-header">
             <h2 id="drawerTitle">Episódio</h2>
             <button type="button" id="closeDrawerBtn" class="btn-icon" aria-label="Fechar painel">✕</button>
@@ -332,9 +385,14 @@
         <div id="drawerBody" class="drawer-body"></div>
     </aside>
 
-    <!-- 9:16 INTERACTIVE WRAPPED STORIES OVERLAY -->
-    <div id="storiesOverlay" class="stories-overlay" hidden role="dialog" aria-modal="true" aria-label="Naruhodo 10 Anos — Modo Stories">
-        <div id="storyDevice" class="story-device theme-paper"></div>
+    <!-- RESPONSIVE WRAPPED STORIES OVERLAY (FULL-BLEED MOBILE + WIDESCREEN DESKTOP) -->
+    <div id="storiesOverlay" class="stories-overlay" hidden role="dialog" aria-modal="true" aria-label="Retrospectiva Naruhodo 10 Anos">
+        <div class="story-stage">
+            <button type="button" id="storyPrevFloat" class="story-flank-btn story-flank-prev" aria-label="Slide anterior">‹</button>
+            <div id="storyDevice" class="story-device theme-paper"></div>
+            <button type="button" id="storyNextFloat" class="story-flank-btn story-flank-next" aria-label="Próximo slide">›</button>
+        </div>
+        <div class="story-desktop-hint" aria-hidden="true">← → navegar · ESC fechar</div>
     </div>
 
     <!-- SINGLE PERSISTENT FLOATING AUDIO DOCK (REVEAL-ON-PLAY, ±15s + SPEED) -->
@@ -367,15 +425,15 @@
             <div>
                 <p class="colophon-title">Homenagem independente aos 10 anos de Ken Fujioka &amp; Altay de Souza (Naruhodo! / B9).</p>
                 <p class="colophon-text">
-                    Construído sobre o <a id="footerGraphLink" href="grafo.html">mapa original</a> de
-                    <a href="https://github.com/PatrickNatan/naruhodo_graph" target="_blank" rel="noopener">Patrick Natan</a>,
-                    expandido com os 487 episódios transcritos, busca no áudio por segundo exato, checagem cruzada das citações e levantamento dos estudos citados.
+                    Projeto independente criado por <strong>Rômulo Ribeiro</strong> (<a href="https://github.com/rribeiro-42" target="_blank" rel="noopener noreferrer">GitHub</a>),
+                    construído sobre o <a id="footerGraphLink" href="grafo.html">mapa original</a> de
+                    <a href="https://github.com/PatrickNatan/naruhodo_graph" target="_blank" rel="noopener">Patrick Natan</a>
+                    e expandido com os 487 episódios transcritos, busca no áudio por segundo exato, checagem cruzada das citações e levantamento dos estudos citados.
                 </p>
             </div>
-            <div class="retro-cta-row">
-                <a href="#metodologia" class="btn-zine btn-zine-ink" style="min-height:42px">Ler metodologia →</a>
-                <a id="graphNavLink" href="grafo.html" class="btn-zine btn-zine-ink" style="min-height:42px">Mapa original</a>
-                <button type="button" id="footerStoriesBtn" class="btn-zine btn-zine-primary" style="min-height:42px">Abrir Stories (9:16)</button>
+            <div class="retro-cta-row" style="align-items:center">
+                <a href="#metodologia" class="btn-zine btn-zine-ink" style="min-height:40px">Como este site foi feito →</a>
+                <button type="button" id="footerStoriesBtn" class="footer-retro-link" aria-label="Rever retrospectiva interativa de 10 anos">Rever retrospectiva em 7 slides</button>
             </div>
         </div>
     </footer>

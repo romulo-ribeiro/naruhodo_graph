@@ -74,6 +74,71 @@ def _load_boilerplate_set(db_path: Path) -> set[str]:
     return {r[0] for r in rows}
 
 
+CURATED_CLUSTER_LABELS: dict[int, str] = {
+    6: "Emoções & Relações",
+    1: "Sociedade, Crises & Decisões",
+    7: "Comportamento & Evolução",
+    0: "Saúde, Alimentação & Hábitos",
+    4: "Corpo, Sono & Fisiologia",
+    9: "Método Científico & Pseudociência",
+    8: "Cérebro, Memória & Mitos",
+    2: "Mente, Inteligência & Cultura",
+    5: "Desafios, Lógica & Enigmas",
+    3: "Especiais Prêmio IgNobel",
+}
+
+
+def apply_curated_cluster_labels(atlas_path: Path, topics_path: Path) -> dict:
+    """Replace auto-generated c-TF-IDF labels in place without re-running UMAP/KMeans."""
+    atlas_doc = json.loads(atlas_path.read_text(encoding="utf-8"))
+    clusters = atlas_doc.get("clusters") or []
+    points = atlas_doc.get("points") or []
+
+    updated_clusters = 0
+    for c in clusters:
+        cid = int(c["id"])
+        if cid in CURATED_CLUSTER_LABELS:
+            c["label"] = CURATED_CLUSTER_LABELS[cid]
+            updated_clusters += 1
+
+    updated_points = 0
+    for p in points:
+        cid = int(p.get("cluster_id", -1))
+        if cid in CURATED_CLUSTER_LABELS:
+            p["cluster_label"] = CURATED_CLUSTER_LABELS[cid]
+            updated_points += 1
+
+    atlas_path.write_text(json.dumps(atlas_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    years = sorted({int(p["year"]) for p in points if p.get("year") is not None})
+    top_clusters = sorted(
+        [c for c in clusters if int(c["id"]) >= 0],
+        key=lambda c: -int(c.get("count", 0)),
+    )
+    series = []
+    for c in top_clusters:
+        cid = int(c["id"])
+        yr_counts = Counter(
+            int(p["year"]) for p in points if int(p.get("cluster_id", -1)) == cid and p.get("year") is not None
+        )
+        series.append({
+            "id": cid,
+            "label": c["label"],
+            "counts": [int(yr_counts.get(y, 0)) for y in years],
+        })
+    topics_doc = {"years": years, "series": series}
+    topics_path.write_text(json.dumps(topics_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    return {
+        "clusters_updated": updated_clusters,
+        "points_updated": updated_points,
+        "topics_series": len(series),
+        "missing_ids": sorted(
+            {int(c["id"]) for c in clusters if int(c["id"]) >= 0 and int(c["id"]) not in CURATED_CLUSTER_LABELS}
+        ),
+    }
+
+
 def _label_clusters_ctfidf(
     cluster_ids: np.ndarray,
     titles: list[str],
@@ -426,13 +491,13 @@ def compute_all(
     top_clusters = sorted(
         [c for c in ordered_clusters if c["id"] >= 0],
         key=lambda c: -c["count"],
-    )[:8]
+    )[:10]
     series = []
     for c in top_clusters:
         yr_counts = Counter(p["year"] for p in points if p["cluster_id"] == c["id"] and p["year"] is not None)
         series.append({
             "id": c["id"],
-            "label": c["label"],
+            "label": CURATED_CLUSTER_LABELS.get(int(c["id"]), c["label"]),
             "counts": [int(yr_counts.get(y, 0)) for y in years],
         })
     topics_doc = {
@@ -470,7 +535,17 @@ def main() -> int:
     parser.add_argument("--related-out", type=Path, default=Path("data/related_episodes_full.json"))
     parser.add_argument("--atlas-out", type=Path, default=Path("data/atlas_episodes.json"))
     parser.add_argument("--topics-out", type=Path, default=Path("data/topics_over_time.json"))
+    parser.add_argument(
+        "--apply-curated-labels",
+        action="store_true",
+        help="Update cluster labels in atlas_episodes.json and rebuild topics_over_time.json in place.",
+    )
     args = parser.parse_args()
+
+    if args.apply_curated_labels:
+        result = apply_curated_cluster_labels(args.atlas_out, args.topics_out)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
 
     stats = compute_all(
         args.catalog,

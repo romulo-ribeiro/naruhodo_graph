@@ -79,17 +79,56 @@ CATCHPHRASE_DEFINITIONS: tuple[CatchphraseDefinition, ...] = (
         preferred_role="Altay",
     ),
     CatchphraseDefinition(
-        id="reginaldo_cursino",
-        label="Reginaldo Cursino",
-        pattern=re.compile(r"\breginaldo(?:\s+cur[sz]ino)?\b"),
-        preferred_role="Ken",
-    ),
-    CatchphraseDefinition(
         id="quem_faz_a_pauta",
         label="Aqui no Naruhodo quem faz a pauta é você",
         pattern=re.compile(r"quem\s+faz\s+a\s+pauta\s+e\s+voce"),
         preferred_role="Ken",
     ),
+)
+
+# Deterministic detector patterns for Reginaldo Cursino's occasional spoken appearances
+_EDITOR_SOUND_DROP_RE = re.compile(
+    r"voce\s+e\s+tao\s+bom\s+pra\s+mim|que\s+fofinho|naruhoders|"
+    r"legenda|obrigado\s+por\s+assistir|apoia\.se|ajudar\s+a\s+manter\s+o\s+naruhodo"
+)
+_EDITOR_OTHER_PERSON_INTRO_RE = re.compile(
+    r"\b(?:meu\s+nome\s+e|aqui\s+(?:quem\s+fala\s+)?e\s+(?:o|a)\s+(?!reginaldo)|eu\s+sou\s+(?:o|a)\s+(?!reginaldo|editor))"
+)
+_EDITOR_SELF_REG_RE = re.compile(
+    r"(?:aqui\s+(?:quem\s+fala\s+)?e\s+o\s+reginaldo|"
+    r"olha\s+o\s+reginaldo\s+aqui|"
+    r"reginaldo\s+(?:aqui|falando|na\s+area)|"
+    r"\beu,?\s+reginaldo\b|"
+    r"sou\s+o\s+reginaldo|"
+    r"editor\s+(?:de\s+audio\s+)?do\s+(?:podcast|naruhodo))"
+)
+_EDITOR_CLIP_REQUEST_RE = re.compile(
+    r"\b(?:excerto|trechinho|musica|colocar|coloque|coloca|pegar\s+um\s+pedacinho|"
+    r"apresente\s+para\s+nos|apresentar\s+a\s+|audio\s+do\s+professor|audio\s+da\s+)\b"
+)
+_EDITOR_INVITE_REG_RE = re.compile(
+    r"(?:(?:manda|fala|responde|conta)\s+(?:ai|pra\s+gente|entao)?[,.\s]+(?:a\s+sua\s+pergunta,?\s+)?(?:reginaldo|rei\s*ginaldo)|"
+    r"fala,?\s+reginaldo|"
+    r"por\s+favor,?\s+reginaldo|"
+    r"e\s+voce,?\s+reginaldo|"
+    r"reginaldo,?\s+(?:do\s+que|como\s+e\s+que\s+voce|voce\s+tem\s+(?:dificuldade|muitos)|por\s+favor,?\s+comente)|"
+    r"o\s+que\s+voce\s+tem\s+a\s+dizer\s+sobre\s+isso,?\s+reginaldo|"
+    r"pergunta\s+da\s+propria\s+voz\s+do\s+nosso\s+editor|"
+    r"pedir\s+um\s+audio\s+do\s+reginaldo|"
+    r"reginaldo\s+colocasse\s+um\s+audio\s+respondendo|"
+    r"reginaldo\s+vai\s+nos\s+contar\s+a\s+sua\s+experiencia)"
+)
+_EDITOR_HOST_CUE_ONLY_RE = re.compile(
+    r"^fala(?:\s+ai)?,?\s+(?:reginaldo|rei\s*ginaldo)[.!?]*$"
+)
+_EDITOR_GREET_START_RE = re.compile(
+    r"^(?:opa,?\s+opa|e\s+verdade\.?\s+ola|ola|oi|grande\s+ken|fala\s+ken|fala\s+altay|fala\s+pessoal|salve\s+mestres?|e,?\s+altay)"
+)
+_EDITOR_END_CUE_RE = re.compile(
+    r"grande\s+abraco\s+do\s+terceiro|salve\s+o\s+meu\s+casamento|grande\s+abraco!?\s*$|valeu,?\s+meus\s+amigos"
+)
+_EDITOR_HOST_RESUME_RE = re.compile(
+    r"^(?:e\s+ai,?\s+altay|agora\s+outro\s+amigo|temos\s+aqui\s+a\s+resposta|entao,?\s+reginaldo|olha\s+ai,?\s+altay|tendo\s+agora)"
 )
 
 
@@ -431,6 +470,152 @@ def select_diverse_samples(
     return [{k: v for k, v in item.items() if k != "role"} for item in chosen]
 
 
+def _trim_excerpt_word_boundary(text: str, max_chars: int = 220) -> str:
+    clean = " ".join((text or "").split()).strip()
+    if len(clean) <= max_chars:
+        return clean
+    cut = clean[: max_chars - 1].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    if not cut:
+        cut = clean[: max_chars - 1].rstrip()
+    return f"{cut}…"
+
+
+def extract_editor_interventions(
+    segments: list[dict],
+    episode_meta: dict,
+    speaker_mapping: dict[str, str],
+) -> list[dict]:
+    """Detect occasional spoken appearances by editor Reginaldo Cursino in one episode."""
+    if not segments:
+        return []
+
+    def role_of(seg: dict) -> str:
+        raw_spk = seg.get("speaker")
+        if not raw_spk:
+            return "Outro"
+        mapped = speaker_mapping.get(raw_spk, "Outro")
+        r = canonical_role(mapped)
+        return r if r in ("Altay", "Ken") else "Outro"
+
+    used_ranges: list[tuple[float, float]] = []
+    speeches: list[dict] = []
+
+    def overlaps(st: float, en: float) -> bool:
+        return any(not (en < a or st > b) for a, b in used_ranges)
+
+    def collect_turn(start_idx: int) -> tuple[float, float, str]:
+        spk0 = segments[start_idx].get("speaker")
+        r0 = role_of(segments[start_idx])
+        st = float(segments[start_idx].get("start", 0.0) or 0.0)
+        en = float(segments[start_idx].get("end", st) or st)
+        texts = [str(segments[start_idx].get("text") or "").strip()]
+        idx = start_idx + 1
+        while idx < len(segments):
+            s = segments[idx]
+            s_st = float(s.get("start", 0.0) or 0.0)
+            s_en = float(s.get("end", s_st) or s_st)
+            s_txt = str(s.get("text") or "").strip()
+            s_norm = strip_accents(s_txt)
+            if r0 == "Outro":
+                if role_of(s) != "Outro" or s.get("speaker") != spk0 or (s_st - en) > 8.0:
+                    break
+            else:
+                if _EDITOR_HOST_RESUME_RE.search(s_norm) or (s_st - st) > 120.0:
+                    break
+                if _EDITOR_END_CUE_RE.search(strip_accents(texts[-1])):
+                    break
+            if _EDITOR_SOUND_DROP_RE.search(s_norm):
+                break
+            en = max(en, s_en)
+            if s_txt:
+                texts.append(s_txt)
+            idx += 1
+        return st, en, " ".join(texts)
+
+    def add_speech(st: float, en: float, full_txt: str) -> None:
+        used_ranges.append((st, en))
+        speeches.append(
+            {
+                "file_id": episode_meta["file_id"],
+                "episode_number": episode_meta["episode_number"],
+                "episode_title": episode_meta["episode_title"],
+                "pub_year": episode_meta["pub_year"],
+                "start_sec": round(st, 1),
+                "end_sec": round(en, 1),
+                "duration_sec": round(en - st, 1),
+                "excerpt": _trim_excerpt_word_boundary(full_txt, max_chars=220),
+                "media_url": episode_meta["media_url"],
+            }
+        )
+
+    # Pass 1: Explicit self-identification by an Outro speaker
+    for i, s in enumerate(segments):
+        norm = strip_accents(str(s.get("text") or ""))
+        if not norm or is_asr_hallucination(norm) or _EDITOR_SOUND_DROP_RE.search(norm):
+            continue
+        if (
+            role_of(s) == "Outro"
+            and _EDITOR_SELF_REG_RE.search(norm)
+            and not _EDITOR_OTHER_PERSON_INTRO_RE.search(norm)
+        ):
+            j = i
+            spk0 = s.get("speaker")
+            while j > 0 and role_of(segments[j - 1]) == "Outro" and segments[j - 1].get("speaker") == spk0:
+                prev_end = float(segments[j - 1].get("end", segments[j - 1].get("start", 0.0)) or 0.0)
+                cur_start = float(segments[j].get("start", 0.0) or 0.0)
+                if cur_start - prev_end > 8.0:
+                    break
+                j -= 1
+            st, en, full_txt = collect_turn(j)
+            if (
+                en - st >= 12.0
+                and not overlaps(st, en)
+                and not _EDITOR_OTHER_PERSON_INTRO_RE.search(strip_accents(full_txt[:220]))
+            ):
+                add_speech(st, en, full_txt)
+
+    # Pass 2: Direct host invitation followed by Reginaldo speaking
+    for i, s in enumerate(segments):
+        if role_of(s) == "Outro":
+            continue
+        win_txt = " ".join(str(segments[k].get("text") or "").strip() for k in range(i, min(len(segments), i + 2)))
+        win_norm = strip_accents(win_txt)
+        if not win_norm or is_asr_hallucination(win_norm) or not _EDITOR_INVITE_REG_RE.search(win_norm):
+            continue
+        ctx_txt = " ".join(
+            str(segments[k].get("text") or "").strip() for k in range(max(0, i - 2), min(len(segments), i + 2))
+        )
+        if _EDITOR_CLIP_REQUEST_RE.search(strip_accents(ctx_txt)):
+            continue
+        cue_end = float(s.get("end", s.get("start", 0.0)) or 0.0)
+        for j in range(i + 1, min(len(segments), i + 8)):
+            s2 = segments[j]
+            st2 = float(s2.get("start", 0.0) or 0.0)
+            if st2 - cue_end > 28.0:
+                break
+            norm2 = strip_accents(str(s2.get("text") or "")).strip()
+            if not norm2 or _EDITOR_SOUND_DROP_RE.search(norm2):
+                continue
+            # Skip short host cue-in lines ("Fala, Reginaldo.") so start_sec lands on Reginaldo's voice
+            if _EDITOR_HOST_CUE_ONLY_RE.match(norm2):
+                cue_end = max(cue_end, float(s2.get("end", st2) or st2))
+                continue
+            if role_of(s2) == "Outro" or _EDITOR_GREET_START_RE.search(norm2):
+                st, en, full_txt = collect_turn(j)
+                head_norm = strip_accents(full_txt[:240])
+                if (
+                    en - st >= 12.0
+                    and not overlaps(st, en)
+                    and not _EDITOR_SOUND_DROP_RE.search(head_norm)
+                    and not _EDITOR_OTHER_PERSON_INTRO_RE.search(head_norm)
+                ):
+                    add_speech(st, en, full_txt)
+                break
+
+    speeches.sort(key=lambda sp: float(sp.get("start_sec", 0.0)))
+    return speeches
+
+
 def aggregate_by_year(episode_records: list[dict]) -> list[dict]:
     """Aggregate episode count, average duration (min), and talk-time shares by year."""
     buckets: dict[int, list[dict]] = {}
@@ -475,6 +660,7 @@ def build_speaker_dynamics(
     episodes_out: dict[str, dict] = {}
     yearly_inputs: list[dict] = []
     all_catchphrases: dict[str, list[dict]] = {d.id: [] for d in CATCHPHRASE_DEFINITIONS}
+    all_editor_interventions: list[dict] = []
 
     for path in sorted(transcripts_dir.glob("*.json")):
         file_id = path.stem
@@ -529,6 +715,9 @@ def build_speaker_dynamics(
         cp_hits = extract_catchphrase_hits(segments, ep_meta, mapping)
         for cp_id, hits in cp_hits.items():
             all_catchphrases[cp_id].extend(hits)
+        all_editor_interventions.extend(
+            extract_editor_interventions(segments, ep_meta, mapping)
+        )
 
     ep_list = list(episodes_out.values())
     n_eps = len(ep_list)
@@ -578,10 +767,31 @@ def build_speaker_dynamics(
             }
         )
 
+    catchphrases_out.sort(key=lambda c: (-int(c["total"]), c["label"]))
+
+    all_editor_interventions.sort(
+        key=lambda sp: (
+            sp.get("episode_number") if sp.get("episode_number") is not None else 999999,
+            float(sp.get("start_sec", 0.0)),
+        )
+    )
+
+    editor_interventions = {
+        "editor_name": "Reginaldo Cursino",
+        "role": "Editor de áudio e sonoplastia",
+        "total_speeches": len(all_editor_interventions),
+        "episodes_count": len({sp["file_id"] for sp in all_editor_interventions}),
+        "total_duration_sec": round(
+            sum(float(sp["duration_sec"]) for sp in all_editor_interventions), 1
+        ),
+        "speeches": all_editor_interventions,
+    }
+
     return {
         "summary": summary,
         "by_year": by_year,
         "catchphrases": catchphrases_out,
+        "editor_interventions": editor_interventions,
         "episodes": episodes_out,
     }
 

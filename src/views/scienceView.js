@@ -1,4 +1,5 @@
-import { ICON_PLAY, apiFetch, escapeHtml, evidenceTierLabel, formatTime } from "../utils.js";
+import { coverImgHtml } from "../covers.js";
+import { ICON_PLAY, apiFetch, compactEpisodeTitle, escapeHtml, evidenceTierLabel, formatTime } from "../utils.js";
 
 function renderHorizontalBars(items, valueKey = "count", labelKey = "name", color = "#14266b") {
   if (!items || items.length === 0) return `<p class="muted-sm">Sem dados disponíveis.</p>`;
@@ -20,7 +21,7 @@ function renderHorizontalBars(items, valueKey = "count", labelKey = "name", colo
   `;
 }
 
-function renderVerticalBarSvg(items, labelKey, valueKey, color = "#14266b") {
+function renderVerticalBarSvg(items, labelKey, valueKey, color = "#14266b", ariaLabel = "Gráfico de barras") {
   if (!items || items.length === 0) return `<p class="muted-sm">Sem dados disponíveis.</p>`;
   const width = 520;
   const height = 190;
@@ -43,14 +44,14 @@ function renderVerticalBarSvg(items, labelKey, valueKey, color = "#14266b") {
     return `
       <g>
         <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${color}" />
-        <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="#141414" font-family="JetBrains Mono, monospace">${val}</text>
-        <text x="${(x + barW / 2).toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="10" fill="#524d46" font-family="JetBrains Mono, monospace">${escapeHtml(lbl)}</text>
+        <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="var(--zine-text-paper)" font-family="DM Sans, sans-serif">${val}</text>
+        <text x="${(x + barW / 2).toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="10" fill="var(--zine-text-paper-muted)" font-family="DM Sans, sans-serif">${escapeHtml(lbl)}</text>
       </g>
     `;
   }).join("");
 
   return `
-    <svg viewBox="0 0 ${width} ${height}" class="chart-svg" role="img">
+    <svg viewBox="0 0 ${width} ${height}" class="chart-svg" role="img" aria-label="${escapeHtml(ariaLabel)}">
       <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="#cbd5e1" />
       ${bars}
     </svg>
@@ -65,13 +66,10 @@ export class ScienceView {
     this.scienceRoot = document.getElementById("scienceStatsSection");
     this.dynamicsRoot = document.getElementById("speakerDynamicsSection");
     this.lifelinesRoot = document.getElementById("conceptLifelinesSection");
-    this.refreshBtn = document.getElementById("scienceRefreshBtn");
 
     this.loaded = false;
     this.lifelinesData = null;
     this.activeCategory = "all";
-
-    this.refreshBtn?.addEventListener("click", () => this.load());
   }
 
   async activate() {
@@ -117,7 +115,7 @@ export class ScienceView {
     if (!data?.available) {
       this.scienceRoot.innerHTML = `
         <div class="pending-card compact">
-          <h3>Estudos citados ainda em preparação</h3>
+          <h4>Estudos citados ainda em preparação</h4>
           <p class="muted-sm">Volte em breve para conferir os periódicos, áreas e tipos de estudo mais citados no podcast.</p>
         </div>
       `;
@@ -148,23 +146,23 @@ export class ScienceView {
 
       <div class="two-col-charts">
         <div class="card">
-          <h3 class="card-title">Top Periódicos Científicos</h3>
+          <h4 class="card-title">Top Periódicos Científicos</h4>
           ${renderHorizontalBars(data.top_journals, "count", "name", "#14266b")}
         </div>
         <div class="card">
-          <h3 class="card-title">Principais Disciplinas</h3>
-          ${renderHorizontalBars(data.top_disciplines, "count", "name", "#141414")}
+          <h4 class="card-title">Principais Disciplinas</h4>
+          ${renderHorizontalBars(data.top_disciplines, "count", "name", "var(--zine-text-paper)")}
         </div>
       </div>
 
       <div class="two-col-charts" style="margin-top:1rem">
         <div class="card">
-          <h3 class="card-title">Níveis de Evidência Científica</h3>
+          <h4 class="card-title">Níveis de Evidência Científica</h4>
           ${renderHorizontalBars(tiers, "count", "displayLabel", "#047857")}
         </div>
         <div class="card">
-          <h3 class="card-title">Recência das Citações (Idade do Artigo)</h3>
-          ${renderVerticalBarSvg(data.recency_histogram, "age_bucket", "count", "#9a4506")}
+          <h4 class="card-title">Recência das Citações (Idade do Artigo)</h4>
+          ${renderVerticalBarSvg(data.recency_histogram, "age_bucket", "count", "#9a4506", "Recência das citações por idade do artigo")}
         </div>
       </div>
     `;
@@ -174,7 +172,7 @@ export class ScienceView {
     if (!data?.available) {
       this.dynamicsRoot.innerHTML = `
         <div class="pending-card compact">
-          <h3>Dinâmica Ken & Altay em preparação</h3>
+          <h4>Dinâmica Ken & Altay em preparação</h4>
           <p class="muted-sm">Os dados de ritmo de fala e duração dos episódios ainda estão sendo preparados.</p>
         </div>
       `;
@@ -207,9 +205,9 @@ export class ScienceView {
       const kenY = altY - kenH;
       return `
         <g>
-          <rect x="${x.toFixed(1)}" y="${altY.toFixed(1)}" width="${barW.toFixed(1)}" height="${altH.toFixed(1)}" fill="#14266b" rx="1.5" />
-          <rect x="${x.toFixed(1)}" y="${kenY.toFixed(1)}" width="${barW.toFixed(1)}" height="${kenH.toFixed(1)}" fill="#9a4506" rx="1.5" />
-          <text x="${(x + barW / 2).toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="10.5" fill="#524d46" font-family="JetBrains Mono, monospace">${y.year}</text>
+          <rect x="${x.toFixed(1)}" y="${altY.toFixed(1)}" width="${barW.toFixed(1)}" height="${altH.toFixed(1)}" fill="var(--zine-altay-paper)" rx="1.5" />
+          <rect x="${x.toFixed(1)}" y="${kenY.toFixed(1)}" width="${barW.toFixed(1)}" height="${kenH.toFixed(1)}" fill="var(--zine-ken-paper)" rx="1.5" />
+          <text x="${(x + barW / 2).toFixed(1)}" y="${height - 10}" text-anchor="middle" font-size="10.5" fill="var(--zine-text-paper-muted)" font-family="DM Sans, sans-serif">${y.year}</text>
         </g>
       `;
     }).join("");
@@ -224,8 +222,8 @@ export class ScienceView {
       const x = padL + i * slot + slot / 2;
       const cy = padT + plotH - (Number(y.avg_duration_min || 0) / maxDur) * plotH;
       return `
-        <circle cx="${x.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.8" fill="#0f172a" stroke="#fff" stroke-width="1.5" />
-        <text x="${x.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="#0f172a">${Math.round(y.avg_duration_min || 0)}m</text>
+        <circle cx="${x.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.8" fill="var(--zine-text-paper)" stroke="var(--zine-paper-card)" stroke-width="1.5" />
+        <text x="${x.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" font-size="9.5" fill="var(--zine-text-paper)">${Math.round(y.avg_duration_min || 0)}m</text>
       `;
     }).join("");
 
@@ -236,26 +234,26 @@ export class ScienceView {
           <div class="kpi-lbl">Episódios analisados</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-val" style="color:#14266b">${altPct}%</div>
+          <div class="kpi-val" style="color:var(--zine-altay-paper)">${altPct}%</div>
           <div class="kpi-lbl">Tempo de fala · Altay (${Math.round(s.avg_wpm_altay || 0)} pal/min)</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-val" style="color:#9a4506">${kenPct}%</div>
+          <div class="kpi-val" style="color:var(--zine-ken-paper)">${kenPct}%</div>
           <div class="kpi-lbl">Tempo de fala · Ken (${Math.round(s.avg_wpm_ken || 0)} pal/min)</div>
         </div>
       </div>
 
       <div class="card">
         <div class="col-header">
-          <h3 class="card-title">Proporção de Fala (Altay vs. Ken) & Duração Média por Ano</h3>
+          <h4 class="card-title">Proporção de Fala (Altay vs. Ken) & Duração Média por Ano</h4>
           <div class="legend-inline">
-            <span><i class="dot" style="background:#14266b"></i> Altay</span>
-            <span><i class="dot" style="background:#9a4506"></i> Ken</span>
-            <span><i class="dot" style="background:#141414"></i> Duração média (min)</span>
+            <span><i class="dot" style="background:var(--zine-altay-paper)"></i> Altay</span>
+            <span><i class="dot" style="background:var(--zine-ken-paper)"></i> Ken</span>
+            <span><i class="dot" style="background:var(--zine-text-paper)"></i> Duração média (min)</span>
           </div>
         </div>
         <svg viewBox="0 0 ${width} ${height}" class="chart-svg" role="img" aria-label="Evolução do tempo de fala e duração">
-          <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="#cbd5e1" />
+          <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="var(--zine-paper-border)" />
           ${barsSvg}
           ${byYear.length > 1 ? `<polyline fill="none" stroke="#0f172a" stroke-width="2" points="${durPoints}" />` : ""}
           ${durDots}
@@ -263,62 +261,167 @@ export class ScienceView {
       </div>
 
       <div class="card" style="margin-top:1rem">
-        <h3 class="card-title">Bordões & Expressões Icônicas (clique para ouvir)</h3>
+        <h4 class="card-title">Bordões & Expressões Icônicas (clique para ouvir)</h4>
         <div id="catchphrasesGrid" class="catchphrases-grid"></div>
       </div>
+
+      <div id="editorSpeechesHost"></div>
     `;
 
     const grid = this.dynamicsRoot.querySelector("#catchphrasesGrid");
     const catchphrases = data.catchphrases || [];
     if (!catchphrases.length) {
       grid.innerHTML = `<p class="muted-sm">Nenhum bordão registrado.</p>`;
-      return;
+    } else {
+      for (const cp of catchphrases) {
+        const card = document.createElement("div");
+        card.className = "catchphrase-card";
+        card.innerHTML = `
+          <div class="drawer-item-head">
+            <strong>${escapeHtml(cp.label)}</strong>
+            <span class="count-pill">${cp.total ?? 0}×</span>
+          </div>
+        `;
+        const samplesWrap = document.createElement("div");
+        samplesWrap.className = "catchphrase-samples";
+        for (const sm of (cp.samples || []).slice(0, 3)) {
+          const row = document.createElement("div");
+          row.className = "sample-row";
+          row.innerHTML = `<span class="mini-excerpt">“${escapeHtml((sm.excerpt || "").slice(0, 110))}”</span>`;
+          if (sm.media_url) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-primary btn-xs";
+            btn.innerHTML = `${ICON_PLAY} #${sm.file_id} (${formatTime(sm.start_sec)})`;
+            btn.addEventListener("click", () => {
+              this.player.playClip({
+                title: `${cp.label} — ${sm.episode_title || `#${sm.file_id}`}`,
+                episodeNumber: Number(sm.file_id) || null,
+                startSec: sm.start_sec,
+                endSec: sm.end_sec ?? (Number(sm.start_sec || 0) + 25),
+                mediaUrl: sm.media_url,
+                provenance: "Bordão / Expressão recorrente",
+              });
+            });
+            row.appendChild(btn);
+          }
+          samplesWrap.appendChild(row);
+        }
+        card.appendChild(samplesWrap);
+        grid.appendChild(card);
+      }
     }
 
-    for (const cp of catchphrases) {
-      const card = document.createElement("div");
-      card.className = "catchphrase-card";
-      card.innerHTML = `
-        <div class="drawer-item-head">
-          <strong>${escapeHtml(cp.label)}</strong>
-          <span class="count-pill">${cp.total ?? 0}×</span>
+    this._renderEditorSpeeches(data.editor_interventions);
+  }
+
+  _renderEditorSpeeches(editorData) {
+    const host = this.dynamicsRoot.querySelector("#editorSpeechesHost");
+    if (!host) return;
+    const speeches = editorData?.speeches || [];
+    if (!speeches.length) {
+      host.innerHTML = "";
+      return;
+    }
+    const totalMin = Math.max(1, Math.round(Number(editorData.total_duration_sec || 0) / 60));
+    const totalSpeeches = Number(editorData.total_speeches ?? speeches.length);
+    const INITIAL_LIMIT = 6;
+    let expanded = false;
+
+    const fmtDur = (sec) => {
+      const s = Math.max(1, Math.round(Number(sec || 0)));
+      if (s < 60) return `${s}s`;
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return rem ? `${m}m ${rem}s` : `${m}m`;
+    };
+
+    host.innerHTML = `
+      <div id="editorSpeechesCard" class="card editor-speeches-card" style="margin-top:1rem">
+        <div class="editor-speeches-head">
+          <div>
+            <h4 class="card-title" style="margin-bottom:0.2rem">A voz do editor: ${escapeHtml(editorData.editor_name || "Reginaldo Cursino")}</h4>
+            <p class="muted-sm" style="margin:0">Editor e sonoplasta do Naruhodo! — os momentos raros em que o “terceiro elemento invisível” saiu dos bastidores para falar direto no microfone.</p>
+          </div>
+          <span class="count-pill">${totalSpeeches} aparições · ~${totalMin} min no microfone</span>
         </div>
-      `;
-      const samplesWrap = document.createElement("div");
-      samplesWrap.className = "catchphrase-samples";
-      for (const sm of (cp.samples || []).slice(0, 3)) {
-        const row = document.createElement("div");
-        row.className = "sample-row";
-        row.innerHTML = `<span class="mini-excerpt">“${escapeHtml((sm.excerpt || "").slice(0, 110))}”</span>`;
-        if (sm.media_url) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "btn btn-primary btn-xs";
-          btn.innerHTML = `${ICON_PLAY} #${sm.file_id} (${formatTime(sm.start_sec)})`;
-          btn.addEventListener("click", () => {
+        <div id="editorSpeechesGrid" class="editor-speeches-grid"></div>
+        ${speeches.length > INITIAL_LIMIT ? `<div class="editor-speeches-toggle-wrap"><button type="button" id="editorSpeechesToggleBtn" class="btn btn-secondary btn-sm">Mostrar todas as ${speeches.length} aparições</button></div>` : ""}
+      </div>
+    `;
+
+    const grid = host.querySelector("#editorSpeechesGrid");
+    const toggleBtn = host.querySelector("#editorSpeechesToggleBtn");
+
+    const draw = () => {
+      grid.innerHTML = "";
+      const list = expanded ? speeches : speeches.slice(0, INITIAL_LIMIT);
+      for (const sp of list) {
+        const fid = String(sp.file_id || "");
+        const epNum = sp.episode_number ?? fid;
+        const cover = coverImgHtml(fid, sp.episode_title || `Naruhodo #${epNum}`, "xs", "editor-speech-cover");
+        const card = document.createElement("article");
+        card.className = "editor-speech-card";
+        card.innerHTML = `
+          <div class="editor-speech-top">
+            ${cover}
+            <div class="editor-speech-meta">
+              <div class="editor-speech-badges">
+                <span class="badge badge-step">#${escapeHtml(String(epNum))}</span>
+                ${sp.pub_year ? `<span class="badge">${escapeHtml(String(sp.pub_year))}</span>` : ""}
+                <span class="badge">${fmtDur(sp.duration_sec)}</span>
+              </div>
+              <strong class="editor-speech-title">${escapeHtml(compactEpisodeTitle(sp.episode_title || `Naruhodo #${epNum}`, 56))}</strong>
+            </div>
+          </div>
+          <p class="mini-excerpt">“${escapeHtml(sp.excerpt || "")}”</p>
+          <div class="editor-speech-actions"></div>
+        `;
+        const actions = card.querySelector(".editor-speech-actions");
+        if (sp.media_url) {
+          const playBtn = document.createElement("button");
+          playBtn.type = "button";
+          playBtn.className = "btn btn-primary btn-xs";
+          playBtn.innerHTML = `${ICON_PLAY} Ouvir (${formatTime(sp.start_sec)})`;
+          playBtn.addEventListener("click", () => {
             this.player.playClip({
-              title: `${cp.label} — ${sm.episode_title || `#${sm.file_id}`}`,
-              episodeNumber: Number(sm.file_id) || null,
-              startSec: sm.start_sec,
-              endSec: sm.end_sec ?? (Number(sm.start_sec || 0) + 25),
-              mediaUrl: sm.media_url,
-              provenance: "Bordão / Expressão recorrente",
+              title: `${editorData.editor_name || "Reginaldo Cursino"} — ${sp.episode_title || `#${epNum}`}`,
+              episodeNumber: Number(sp.episode_number || fid) || null,
+              startSec: sp.start_sec,
+              endSec: sp.end_sec ?? (Number(sp.start_sec || 0) + 45),
+              mediaUrl: sp.media_url,
+              provenance: `Participação do editor · ${editorData.editor_name || "Reginaldo Cursino"}`,
             });
           });
-          row.appendChild(btn);
+          actions.appendChild(playBtn);
         }
-        samplesWrap.appendChild(row);
+        const epBtn = document.createElement("button");
+        epBtn.type = "button";
+        epBtn.className = "btn btn-secondary btn-xs";
+        epBtn.textContent = "Ver episódio";
+        epBtn.addEventListener("click", () => this.overlays.openEpisode(fid));
+        actions.appendChild(epBtn);
+        grid.appendChild(card);
       }
-      card.appendChild(samplesWrap);
-      grid.appendChild(card);
-    }
+      if (toggleBtn) {
+        toggleBtn.textContent = expanded
+          ? "Mostrar menos"
+          : `Mostrar todas as ${speeches.length} aparições`;
+      }
+    };
+
+    toggleBtn?.addEventListener("click", () => {
+      expanded = !expanded;
+      draw();
+    });
+    draw();
   }
 
   _renderLifelines(data) {
     if (!data?.available) {
       this.lifelinesRoot.innerHTML = `
         <div class="pending-card compact">
-          <h3>Ideias recorrentes em preparação</h3>
+          <h4>Ideias recorrentes em preparação</h4>
           <p class="muted-sm">A linha do tempo dos conceitos favoritos do Naruhodo ainda está sendo carregada.</p>
         </div>
       `;
@@ -332,8 +435,8 @@ export class ScienceView {
       <div class="card">
         <div class="col-header" style="flex-wrap:wrap;gap:0.5rem">
           <div>
-            <h3 class="card-title">Linhas do Tempo de Conceitos Recorrentes (2016–2026)</h3>
-            <p class="muted-sm" style="margin:0">Clique em qualquer marcador na linha do tempo para ouvir exatamente aquele segundo no episódio.</p>
+            <h4 class="card-title">Linhas do Tempo de Conceitos Recorrentes (2016–2026)</h4>
+            <p class="muted-sm" style="margin:0">Clique em qualquer marcador na linha do tempo para ver o trecho e escolher ouvir naquele segundo.</p>
           </div>
           <div id="lifelineCategoryPills" class="chip-row"></div>
         </div>
@@ -404,6 +507,10 @@ export class ScienceView {
         dot.className = "lifeline-dot";
         dot.style.left = `${pct.toFixed(1)}%`;
         dot.title = `#${m.episode_number ?? m.file_id} (${yr}) · ${formatTime(m.start_sec)} — ${(m.excerpt || "").slice(0, 80)}`;
+        dot.setAttribute(
+          "aria-label",
+          `Ver menção no episódio #${m.episode_number ?? m.file_id} em ${formatTime(m.start_sec)}`,
+        );
         dot.addEventListener("click", () => {
           preview.hidden = false;
           preview.innerHTML = `
@@ -419,7 +526,8 @@ export class ScienceView {
             const pBtn = document.createElement("button");
             pBtn.type = "button";
             pBtn.className = "btn btn-primary btn-xs";
-            pBtn.innerHTML = `${ICON_PLAY} Ouvir (${formatTime(m.start_sec)})`;
+            pBtn.innerHTML = `${ICON_PLAY} Ouvir em ${formatTime(m.start_sec)}`;
+            pBtn.setAttribute("aria-label", `Ouvir em ${formatTime(m.start_sec)}`);
             pBtn.addEventListener("click", () => {
               this.player.playClip({
                 title: `${concept.label} · ${m.episode_title || `#${m.episode_number}`}`,
@@ -437,22 +545,14 @@ export class ScienceView {
             const dBtn = document.createElement("button");
             dBtn.type = "button";
             dBtn.className = "btn btn-secondary btn-xs";
-            dBtn.textContent = "Ficha do episódio";
+            dBtn.textContent = "Abrir episódio";
             dBtn.addEventListener("click", () => this.overlays.openEpisode(String(m.file_id)));
             act.appendChild(dBtn);
           }
 
-          // Immediately play that exact second of audio!
-          if (m.media_url) {
-            this.player.playClip({
-              title: `${concept.label} · ${m.episode_title || `#${m.episode_number}`}`,
-              episodeNumber: m.episode_number,
-              startSec: m.start_sec,
-              endSec: m.end_sec,
-              mediaUrl: m.media_url,
-              speaker: m.speaker,
-              provenance: "Linha do tempo de conceitos",
-            });
+          const rect = preview.getBoundingClientRect();
+          if (rect.top < 0 || rect.bottom > (window.innerHeight || document.documentElement.clientHeight)) {
+            preview.scrollIntoView({ behavior: "smooth", block: "nearest" });
           }
         });
         rail.appendChild(dot);

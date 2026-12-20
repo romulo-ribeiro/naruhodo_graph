@@ -25,46 +25,108 @@ export class StudioOverlays {
     this.closeDrawerBtn = document.getElementById("closeDrawerBtn");
 
     this.workModal = document.getElementById("workModal");
+    this.workBackdrop = document.getElementById("workBackdrop");
     this.workPanelTitle = document.getElementById("workPanelTitle");
     this.workMetaBox = document.getElementById("workMetaBox");
     this.workEpisodesList = document.getElementById("workEpisodesList");
     this.closeWorkBtn = document.getElementById("closeWorkBtn");
 
+    this._drawerTrigger = null;
+    this._workTrigger = null;
+
+    this._ensureWorkModalOnTop();
     this._bind();
   }
 
   _bind() {
     this.closeDrawerBtn?.addEventListener("click", () => this.closeDrawer());
     this.drawerBackdrop?.addEventListener("click", () => this.closeDrawer());
-    this.closeWorkBtn?.addEventListener("click", () => {
-      this.workModal.hidden = true;
-    });
+    this.closeWorkBtn?.addEventListener("click", () => this.closeWorkModal());
+    this.workBackdrop?.addEventListener("click", () => this.closeWorkModal());
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
+      if (e.key !== "Escape") return;
+      if (this.workModal && !this.workModal.hidden) {
+        this.closeWorkModal();
+        return;
+      }
+      if (this.drawer && !this.drawer.hidden) {
         this.closeDrawer();
-        if (this.workModal) this.workModal.hidden = true;
       }
     });
   }
 
-  closeDrawer() {
+  _ensureWorkModalOnTop() {
+    if (this.workBackdrop) {
+      Object.assign(this.workBackdrop.style, {
+        position: "fixed",
+        inset: "0",
+        zIndex: "60",
+        background: "rgba(15, 23, 42, 0.45)",
+      });
+    }
+    if (this.workModal) {
+      Object.assign(this.workModal.style, {
+        position: "fixed",
+        top: "50%",
+        left: "50%",
+        transform: "translate(-50%, -50%)",
+        zIndex: "61",
+        width: "min(560px, 94vw)",
+        maxHeight: "82vh",
+        overflowY: "auto",
+        margin: "0",
+        boxShadow: "0 20px 60px rgba(15, 23, 42, 0.28)",
+      });
+    }
+  }
+
+  closeWorkModal({ restoreFocus = true } = {}) {
+    if (this.workModal) this.workModal.hidden = true;
+    if (this.workBackdrop) this.workBackdrop.hidden = true;
+    if (restoreFocus && this._workTrigger && this._workTrigger.isConnected) {
+      this._workTrigger.focus({ preventScroll: true });
+    }
+    this._workTrigger = null;
+  }
+
+  closeDrawer({ restoreFocus = true } = {}) {
     if (this.drawer) this.drawer.hidden = true;
     if (this.drawerBackdrop) this.drawerBackdrop.hidden = true;
+    if (restoreFocus && this._drawerTrigger && this._drawerTrigger.isConnected) {
+      this._drawerTrigger.focus({ preventScroll: true });
+    }
+    this._drawerTrigger = null;
   }
 
   async openEpisode(fileId) {
     if (!fileId) return;
+    const wasOpen = this.drawer && !this.drawer.hidden;
+    if (!wasOpen) {
+      const active = document.activeElement;
+      this._drawerTrigger =
+        active &&
+        active !== document.body &&
+        typeof active.focus === "function" &&
+        !this.workModal?.contains(active) &&
+        active !== this.workModal
+          ? active
+          : null;
+    }
     this.drawer.hidden = false;
     this.drawerBackdrop.hidden = false;
+    if (!wasOpen) {
+      this.drawer.setAttribute("tabindex", "-1");
+      this.drawer.focus({ preventScroll: true });
+    }
     this.drawerTitle.textContent = `Carregando episódio #${fileId}...`;
     this.drawerBody.innerHTML = `<div class="loading-box">Carregando ficha do episódio, citações e referências...</div>`;
 
     try {
       const [data] = await Promise.all([apiFetch(`/api/recording/${encodeURIComponent(fileId)}`), loadCovers()]);
       this._renderEpisodeDrawer(data);
-    } catch (err) {
+    } catch {
       this.drawerTitle.textContent = `Episódio #${fileId}`;
-      this.drawerBody.innerHTML = `<div class="empty-state">Não foi possível carregar os detalhes deste episódio (${escapeHtml(err.message)}).</div>`;
+      this.drawerBody.innerHTML = `<div class="empty-state">Não foi possível carregar os detalhes deste episódio agora. Tente novamente em instantes.</div>`;
     }
   }
 
@@ -114,7 +176,7 @@ export class StudioOverlays {
       focusBtn.className = "btn btn-secondary btn-sm";
       focusBtn.textContent = `Ver no mapa (#${ep.graph_node_id})`;
       focusBtn.addEventListener("click", () => {
-        this.closeDrawer();
+        this.closeDrawer({ restoreFocus: false });
         this.onNavigateToGraphNode?.(ep.graph_node_id);
       });
       actions.appendChild(focusBtn);
@@ -162,6 +224,10 @@ export class StudioOverlays {
           const sp = String(bin.speaker || "").toLowerCase();
           seg.className = `rhythm-bin ${sp.includes("altay") ? "bin-altay" : sp.includes("ken") ? "bin-ken" : "bin-other"}`;
           seg.title = `${bin.speaker || "Outro"} · ${formatTime(bin.start_sec)} – ${formatTime(bin.end_sec)}`;
+          seg.setAttribute(
+            "aria-label",
+            `Ouvir ${bin.speaker || "trecho"} em ${formatTime(bin.start_sec)}`,
+          );
           seg.addEventListener("click", () => {
             if (!ep.media_url) return;
             this.player.playClip({
@@ -241,7 +307,7 @@ export class StudioOverlays {
     if (ep.uncited_bridges?.length) {
       const sec = document.createElement("div");
       sec.className = "drawer-section";
-      sec.innerHTML = `<h4>Temas relacionados sem citação (${ep.uncited_bridges.length})</h4>`;
+      sec.innerHTML = `<h4>Temas irmãos (sem citação) (${ep.uncited_bridges.length})</h4>`;
       for (const br of ep.uncited_bridges.slice(0, 6)) {
         const isA = br.source_node === ep.graph_node_id || br.ep_a === ep.episode_number;
         const otherId = isA ? br.target_node : br.source_node;
@@ -301,7 +367,7 @@ export class StudioOverlays {
     if (ep.shared_paper_neighbors?.length) {
       const sec = document.createElement("div");
       sec.className = "drawer-section";
-      sec.innerHTML = `<h4>Mesma referência científica (${ep.shared_paper_neighbors.length})</h4>`;
+      sec.innerHTML = `<h4>Mesmo estudo citado (${ep.shared_paper_neighbors.length})</h4>`;
       for (const nb of ep.shared_paper_neighbors.slice(0, 8)) {
         const item = document.createElement("div");
         item.className = "drawer-item cocit-accent";
@@ -406,7 +472,15 @@ export class StudioOverlays {
   }
 
   async openWork(canonicalKey, label) {
+    if (!this.workModal || this.workModal.hidden) {
+      const active = document.activeElement;
+      this._workTrigger =
+        active && active !== document.body && typeof active.focus === "function" ? active : null;
+    }
     this.workModal.hidden = false;
+    if (this.workBackdrop) this.workBackdrop.hidden = false;
+    this.workModal.setAttribute("tabindex", "-1");
+    this.workModal.focus({ preventScroll: true });
     this.workPanelTitle.textContent = `Obra referenciada: ${label || canonicalKey}`;
     this.workMetaBox.innerHTML = "";
     this.workEpisodesList.innerHTML = "<li>Carregando...</li>";
@@ -448,9 +522,9 @@ export class StudioOverlays {
           btn.type = "button";
           btn.className = "btn btn-ghost btn-xs";
           btn.style.marginLeft = "0.5rem";
-          btn.textContent = "Abrir ficha";
+          btn.textContent = "Abrir episódio";
           btn.addEventListener("click", () => {
-            this.workModal.hidden = true;
+            this.closeWorkModal({ restoreFocus: false });
             this.openEpisode(fid);
           });
           li.appendChild(btn);
@@ -461,7 +535,7 @@ export class StudioOverlays {
           gbtn.className = "btn btn-ghost btn-xs";
           gbtn.textContent = `Mapa (#${ep.graph_node_id})`;
           gbtn.addEventListener("click", () => {
-            this.workModal.hidden = true;
+            this.closeWorkModal({ restoreFocus: false });
             this.onNavigateToGraphNode?.(ep.graph_node_id);
           });
           li.appendChild(gbtn);

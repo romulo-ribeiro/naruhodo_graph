@@ -79,8 +79,15 @@ export function defaultLiveStats() {
     catchphrases: [
       { count: 527, quote: "“Depende!”", desc: "A resposta mais científica do podcast · 1º lugar", query: "depende" },
       { count: 481, quote: "“Aqui no Naruhodo quem faz a pauta é você”", desc: "Marca clássica dos episódios · 2º lugar", query: "quem faz a pauta" },
-      { count: 308, quote: "“Reginaldo Cursino”", desc: "Homenagem recorrente ao editor · 3º lugar", query: "Reginaldo Cursino" },
+      { count: 274, quote: "“Ilustríssimo ouvinte”", desc: "A saudação clássica do Ken · 3º lugar", query: "Ilustríssimo ouvinte" },
     ],
+    editorInterventions: {
+      editorName: "Reginaldo Cursino",
+      totalSpeeches: 20,
+      episodesCount: 20,
+      totalDurationMin: 22,
+      speeches: [],
+    },
   };
 }
 
@@ -145,6 +152,18 @@ export function loadLiveStats() {
           desc: rankDescs[idx] || `${idx + 1}º lugar`,
           query: cp.label,
         }));
+      }
+
+      if (d.editor_interventions && typeof d.editor_interventions === "object") {
+        const ei = d.editor_interventions;
+        const speeches = Array.isArray(ei.speeches) ? ei.speeches : [];
+        out.editorInterventions = {
+          editorName: ei.editor_name || "Reginaldo Cursino",
+          totalSpeeches: Number(ei.total_speeches ?? speeches.length),
+          episodesCount: Number(ei.episodes_count ?? speeches.length),
+          totalDurationMin: Math.max(1, Math.round(Number(ei.total_duration_sec || 0) / 60)),
+          speeches,
+        };
       }
     }
 

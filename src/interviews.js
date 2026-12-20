@@ -1,12 +1,12 @@
 import { apiFetch } from "./utils.js";
 
 export const INTERVIEW_FIELDS = {
-  saude: { label: "Saúde, Medicina & Psicologia", short: "Saúde & Psicologia", color: "#60a5fa" },
-  vida: { label: "Biologia, Ecologia & Vida", short: "Biologia & Vida", color: "#34d399" },
-  humanas: { label: "Humanas & Ciências Sociais", short: "Humanas & Sociais", color: "#fbbf24" },
-  exatas: { label: "Exatas, Computação & Engenharia", short: "Exatas & Tecnologia", color: "#c084fc" },
-  comunicacao: { label: "Comunicação, Artes & Educação", short: "Comunicação & Artes", color: "#f87171" },
-  outros: { label: "Outros", short: "Outros", color: "#94a3b8" },
+  saude: { label: "Saúde, Medicina & Psicologia", short: "Saúde & Psicologia", color: "#60a5fa", paperColor: "#1d4ed8" },
+  vida: { label: "Biologia, Ecologia & Vida", short: "Biologia & Vida", color: "#34d399", paperColor: "#047857" },
+  humanas: { label: "Humanas & Ciências Sociais", short: "Humanas & Sociais", color: "#fbbf24", paperColor: "#9a4506" },
+  exatas: { label: "Exatas, Computação & Engenharia", short: "Exatas & Tecnologia", color: "#c084fc", paperColor: "#7e22ce" },
+  comunicacao: { label: "Comunicação, Artes & Educação", short: "Comunicação & Artes", color: "#f87171", paperColor: "#b91c1c" },
+  outros: { label: "Outros", short: "Outros", color: "#94a3b8", paperColor: "#475569" },
 };
 
 export const INTERVIEW_FIELD_ORDER = ["saude", "vida", "humanas", "exatas", "comunicacao"];

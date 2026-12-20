@@ -5,32 +5,10 @@ import forceAtlas2 from "graphology-layout-forceatlas2";
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from "d3-force";
 
 import { coverImgHtml } from "../covers.js";
-import { ICON_DOC, ICON_PLAY, apiFetch, citationStatusInfo, escapeHtml, formatTime, graphUrl } from "../utils.js";
+import { edgeColors, isDarkTheme, topicColor, yearColor } from "../palettes.js";
+import { ICON_DOC, ICON_PLAY, apiFetch, citationStatusInfo, compactEpisodeTitle, escapeHtml, formatTime, graphUrl } from "../utils.js";
 
-// Accessible high-contrast dark-canvas palette (Zine Sumi Ink #0F1115)
-// IMPORTANT: Sigma v3 WebGL shaders require opaque hex colors pre-blended onto #0F1115
-// (rgba() alpha values render bright/opaque in default EdgeArrow/NodeCircle shaders).
-const CLUSTER_PALETTE = [
-  "#60a5fa", "#34d399", "#fbbf24", "#c084fc", "#f87171",
-  "#2dd4bf", "#a3e635", "#fb923c", "#e879f9", "#38bdf8",
-  "#facc15", "#818cf8",
-];
-
-const YEAR_PALETTE = {
-  2016: "#94a3b8",
-  2017: "#7dd3fc",
-  2018: "#60a5fa",
-  2019: "#818cf8",
-  2020: "#a78bfa",
-  2021: "#c084fc",
-  2022: "#34d399",
-  2023: "#2dd4bf",
-  2024: "#facc15",
-  2025: "#fb923c",
-  2026: "#f87171",
-};
-
-const NODE_COLORS = {
+const NODE_COLORS_DARK = {
   default: "#60a5fa",
   selected: "#e11d48",
   hovered: "#d9f99d",
@@ -39,45 +17,30 @@ const NODE_COLORS = {
   newEpisode: "#fbbf24",
 };
 
-const EDGE_COLORS = {
-  restCitation: "#242e40",
-  restDiscovered: "#18473c",
-  restBridge: "#5b328a",
-  restCocit: "#185954",
-  egoSecondary: "#232c3d",
-  outCitation: "#60a5fa",
-  inCitation: "#fbbf24",
-  discovered: "#34d399",
-  bridge: "#c084fc",
-  cocit: "#2dd4bf",
+const NODE_COLORS_LIGHT = {
+  default: "#1d4ed8",
+  selected: "#c81e2b",
+  hovered: "#14266b",
+  dimmed: "#e4e2dc",
+  nonBackbone: "#d6d3cb",
+  newEpisode: "#b45309",
 };
+
+const nodeColors = () => (isDarkTheme() ? NODE_COLORS_DARK : NODE_COLORS_LIGHT);
 
 // Node motion is driven by d3-force: link attraction + many-body repulsion +
 // collision, anchored weakly to the existing semantic layout via forceX/forceY.
 
-function topicColor(clusterId) {
-  if (clusterId == null || Number(clusterId) < 0) return "#94a3b8";
-  return CLUSTER_PALETTE[Math.abs(Number(clusterId)) % CLUSTER_PALETTE.length];
-}
-
-function yearColor(year) {
-  return YEAR_PALETTE[Number(year)] || "#94a3b8";
-}
-
-function shortCanvasLabel(id, rawTitle, maxLen = 24) {
-  const clean = String(rawTitle || "")
-    .replace(/^Naruhodo\s*#?\d+\s*[-–—:]\s*/i, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  const clipped = clean.length > maxLen ? `${clean.slice(0, maxLen - 1).trimEnd()}…` : clean;
-  return `#${id} · ${clipped}`;
+function shortCanvasLabel(id, rawTitle, maxLen = 36, keepPart = false) {
+  return `#${id} · ${compactEpisodeTitle(rawTitle, maxLen, { keepPart })}`;
 }
 
 /**
- * Custom dark-canvas hover pill renderer for Sigma v3.
- * Replaces Sigma's default white (#FFF) hover box so light cream labels always have high contrast.
+ * Custom theme-aware hover pill renderer for Sigma v3.
+ * Ensures crisp high-contrast labels in both Light Mode and Dark Mode.
  */
-function drawDarkNodeHover(context, data, settings) {
+function drawThemeNodeHover(context, data, settings) {
+  const dark = isDarkTheme();
   const fontSize = (settings.labelSize || 11) + 1;
   const font = settings.labelFont || "DM Sans, sans-serif";
   const weight = settings.labelWeight || "600";
@@ -94,16 +57,22 @@ function drawDarkNodeHover(context, data, settings) {
     const textWidth = context.measureText(text).width;
     const boxW = Math.round(textWidth + padX * 2);
     const boxH = Math.round(fontSize + padY * 2);
-    const rx = data.x + radius - 2;
+    const canvasW =
+      context.canvas?.clientWidth ||
+      (context.canvas?.width || 900) / (window.devicePixelRatio || 1);
+    let rx = data.x + radius - 2;
+    if (rx + boxW > canvasW - 8) {
+      rx = Math.max(8, data.x - radius + 2 - boxW);
+    }
     const ry = data.y - boxH / 2;
 
     context.shadowOffsetX = 0;
     context.shadowOffsetY = 2;
     context.shadowBlur = 10;
-    context.shadowColor = "rgba(0, 0, 0, 0.72)";
+    context.shadowColor = dark ? "rgba(0, 0, 0, 0.72)" : "rgba(20, 20, 20, 0.16)";
 
-    context.fillStyle = "#181c24";
-    context.strokeStyle = "#475166";
+    context.fillStyle = dark ? "#181c24" : "#ffffff";
+    context.strokeStyle = dark ? "#475166" : "#d4d0c7";
     context.lineWidth = 1.2;
 
     context.beginPath();
@@ -116,25 +85,25 @@ function drawDarkNodeHover(context, data, settings) {
     // Crisp node halo ring
     context.beginPath();
     context.arc(data.x, data.y, radius, 0, Math.PI * 2);
-    context.fillStyle = "#0f1115";
+    context.fillStyle = dark ? "#0f1115" : "#f8f7f3";
     context.fill();
     context.lineWidth = 2;
-    context.strokeStyle = "#f6f1e6";
+    context.strokeStyle = dark ? "#f6f1e6" : "#141414";
     context.stroke();
 
     context.beginPath();
     context.arc(data.x, data.y, Math.max(3, data.size || 5), 0, Math.PI * 2);
-    context.fillStyle = data.color || "#d9f99d";
+    context.fillStyle = data.color || (dark ? "#d9f99d" : "#14266b");
     context.fill();
 
-    // High-contrast light label on dark pill
-    context.fillStyle = "#f6f1e6";
+    // High-contrast label on pill
+    context.fillStyle = dark ? "#f6f1e6" : "#141414";
     context.textBaseline = "middle";
     context.fillText(text, rx + padX, data.y + 0.5);
   } else {
     context.beginPath();
     context.arc(data.x, data.y, radius, 0, Math.PI * 2);
-    context.fillStyle = data.color || "#d9f99d";
+    context.fillStyle = data.color || (dark ? "#d9f99d" : "#14266b");
     context.fill();
   }
 
@@ -155,7 +124,7 @@ function separateOverlaps(posMap, sizeMap, { minPad = 2.0, iterations = 36, lock
     const p = posMap.get(ids[i]);
     xs[i] = p.x;
     ys[i] = p.y;
-    rs[i] = (sizeMap.get(ids[i]) || 3.5) * 0.42 + minPad;
+    rs[i] = (sizeMap.get(ids[i]) || 3.5) * 0.55 + minPad;
   }
 
   for (let iter = 0; iter < iterations; iter++) {
@@ -200,6 +169,11 @@ export class GraphView {
 
     this.container = document.getElementById("auditedGraphCanvas");
     this.statusEl = document.getElementById("graphStatusBanner");
+    this.headerStatsEl = document.getElementById("graphHeaderStats");
+    this.filtersToggleBtn = document.getElementById("graphFiltersToggle");
+    this.filtersDrawerEl = document.getElementById("graphFiltersDrawer");
+    this.filtersBadgeEl = document.getElementById("graphFiltersBadge");
+    this.colorLegendEl = document.getElementById("graphColorLegend");
     this.inspectorEl = document.getElementById("graphInspector");
     this.searchInput = document.getElementById("graphSearchInput");
     this.searchBtn = document.getElementById("graphSearchBtn");
@@ -223,6 +197,7 @@ export class GraphView {
     this.loaded = false;
     this.loading = false;
     this.data = null;
+    this.summaryStatusText = "";
     this.atlasByNode = new Map();
     this.graph = null;
     this.renderer = null;
@@ -251,6 +226,43 @@ export class GraphView {
         : false;
 
     this._bindControls();
+    this._syncHudLegendSwatches();
+    window.addEventListener("naruhodo:theme-change", () => this._applyTheme());
+  }
+
+  _syncHudLegendSwatches() {
+    const hud = document.getElementById("graphHudLegend");
+    if (!hud) return;
+    const ec = edgeColors();
+    const glyphs = hud.querySelectorAll(".hud-edge-glyph");
+    const colors = [ec.outCitation, ec.inCitation, ec.discovered, ec.bridge, ec.cocit];
+    glyphs.forEach((glyph, idx) => {
+      if (colors[idx]) glyph.style.color = colors[idx];
+    });
+  }
+
+  _applyTheme() {
+    this._syncHudLegendSwatches();
+    if (!this.graph || !this.renderer) return;
+    const dark = isDarkTheme();
+    const ec = edgeColors();
+    this._recolorNodes();
+    this.graph.forEachEdge((edge, attrs) => {
+      if (attrs.layer === "citations") {
+        const st = citationStatusInfo(attrs.status);
+        this.graph.setEdgeAttribute(edge, "activeColor", attrs.status === "discovered_missing" ? ec.discovered : st.color);
+        this.graph.setEdgeAttribute(edge, "color", ec.restCitation);
+      } else if (attrs.layer === "semantic_bridges") {
+        this.graph.setEdgeAttribute(edge, "activeColor", ec.bridge);
+        this.graph.setEdgeAttribute(edge, "color", ec.restBridge);
+      } else if (attrs.layer === "cocitations") {
+        this.graph.setEdgeAttribute(edge, "activeColor", ec.cocit);
+        this.graph.setEdgeAttribute(edge, "color", ec.restCocit);
+      }
+    });
+    this.renderer.setSetting("labelColor", { color: dark ? "#f6f1e6" : "#141414" });
+    this._renderColorLegend();
+    this.renderer.refresh();
   }
 
   _stopGraphMotion() {
@@ -258,6 +270,96 @@ export class GraphView {
       this.motionSimulation.stop();
       this.motionSimulation = null;
     }
+  }
+
+  _showStatus(msg, isError = false) {
+    if (!this.statusEl) return;
+    this.statusEl.textContent = msg;
+    this.statusEl.classList.toggle("error", isError);
+    this.statusEl.hidden = false;
+  }
+
+  _restoreSummaryStatus() {
+    if (!this.statusEl) return;
+    this.statusEl.hidden = true;
+    this.statusEl.classList.remove("error");
+  }
+
+  _updateFiltersBadge() {
+    if (!this.filtersBadgeEl) return;
+    let count = 0;
+    if (this.mode !== "ego" && this.backboneFilterEl && this.backboneFilterEl.value !== "hubs5") count += 1;
+    if (this.colorModeEl && this.colorModeEl.value !== "topic") count += 1;
+    if (this.auditFilterEl && this.auditFilterEl.value !== "all") count += 1;
+    if (
+      (this.toggleCitations && !this.toggleCitations.checked) ||
+      (this.toggleBridges && !this.toggleBridges.checked) ||
+      (this.toggleCocitations && !this.toggleCocitations.checked)
+    ) {
+      count += 1;
+    }
+    if (this.toggleBgEdges && this.toggleBgEdges.checked) count += 1;
+
+    if (count > 0) {
+      this.filtersBadgeEl.textContent = String(count);
+      this.filtersBadgeEl.hidden = false;
+    } else {
+      this.filtersBadgeEl.hidden = true;
+    }
+  }
+
+  _renderColorLegend() {
+    const el = this.colorLegendEl;
+    if (!el) return;
+    if (!this.graph || !this.renderer || !this.data || this.graph.order === 0) {
+      el.hidden = true;
+      el.innerHTML = "";
+      return;
+    }
+
+    const mode = this.colorModeEl?.value || "topic";
+    let items = [];
+    if (mode === "year") {
+      for (let year = 2016; year <= 2026; year++) {
+        items.push(
+          `<span role="listitem"><i class="dot" style="background:${yearColor(year)}"></i>${year}</span>`,
+        );
+      }
+    } else {
+      const counts = new Map();
+      let otherCount = 0;
+      for (const node of this.nodesById.values()) {
+        const cid = node.cluster_id;
+        if (cid == null || Number(cid) < 0) {
+          otherCount += 1;
+          continue;
+        }
+        const info = counts.get(cid) || { count: 0, label: "" };
+        info.count += 1;
+        if (!info.label && node.cluster_label) info.label = node.cluster_label;
+        counts.set(cid, info);
+      }
+      const topics = Array.from(counts.entries())
+        .sort((a, b) => b[1].count - a[1].count)
+        .slice(0, 10);
+      items = topics.map(
+        ([cid, info]) =>
+          `<span role="listitem"><i class="dot" style="background:${topicColor(cid)}"></i>${escapeHtml(info.label || `Tema ${Number(cid) + 1}`)}</span>`,
+      );
+      if (otherCount > 0) {
+        items.push(
+          `<span role="listitem"><i class="dot" style="background:${topicColor(-1)}"></i>Outros temas</span>`,
+        );
+      }
+    }
+
+    if (items.length === 0) {
+      el.hidden = true;
+      el.innerHTML = "";
+      return;
+    }
+    el.innerHTML = `<div class="legend-inline" role="list" aria-label="${mode === "year" ? "Cores por ano" : "Cores por assunto"}"><span class="graph-legend-prefix">${mode === "year" ? "Anos:" : "Assuntos:"}</span>${items.join("")}</div>`;
+    el.hidden = false;
   }
 
   _startGraphMotion() {
@@ -320,7 +422,7 @@ export class GraphView {
       .force(
         "collide",
         forceCollide()
-          .radius((d) => d.size * 0.42 + 3.2)
+          .radius((d) => d.size * 0.55 + 3.2)
           .strength(1)
           .iterations(2),
       )
@@ -353,7 +455,30 @@ export class GraphView {
   }
 
   _bindControls() {
+    const closeFiltersDrawer = (returnFocus = false) => {
+      if (!this.filtersDrawerEl || !this.filtersToggleBtn) return;
+      this.filtersDrawerEl.hidden = true;
+      this.filtersToggleBtn.setAttribute("aria-expanded", "false");
+      if (returnFocus) this.filtersToggleBtn.focus();
+    };
+
+    this.filtersToggleBtn?.addEventListener("click", () => {
+      if (!this.filtersDrawerEl) return;
+      const nextHidden = !this.filtersDrawerEl.hidden;
+      this.filtersDrawerEl.hidden = nextHidden;
+      this.filtersToggleBtn.setAttribute("aria-expanded", String(!nextHidden));
+    });
+
+    const onFilterKeydown = (e) => {
+      if (e.key === "Escape" && this.filtersDrawerEl && !this.filtersDrawerEl.hidden) {
+        closeFiltersDrawer(true);
+      }
+    };
+    this.filtersDrawerEl?.addEventListener("keydown", onFilterKeydown);
+    this.filtersToggleBtn?.addEventListener("keydown", onFilterKeydown);
+
     const refresh = () => {
+      this._updateFiltersBadge();
       if (this.mode === "ego") this._applyEgoLayout();
       if (this.mode === "constellation" && this.motionSimulation) {
         this._stopGraphMotion();
@@ -368,7 +493,9 @@ export class GraphView {
     this.auditFilterEl?.addEventListener("change", refresh);
     this.backboneFilterEl?.addEventListener("change", refresh);
     this.colorModeEl?.addEventListener("change", () => {
+      this._updateFiltersBadge();
       this._recolorNodes();
+      this._renderColorLegend();
       if (this.renderer) this.renderer.refresh();
     });
     this.egoHopsEl?.addEventListener("change", () => {
@@ -414,15 +541,28 @@ export class GraphView {
         }
         if (this.mode === "constellation") this._startGraphMotion();
       }
+      this._updateFiltersBadge();
       this._renderEmptyInspector();
     });
 
     const doSearch = () => {
-      const q = (this.searchInput?.value || "").trim().toLowerCase();
-      if (!q || !this.graph) return;
+      const rawQ = (this.searchInput?.value || "").trim();
+      const q = rawQ.toLowerCase();
+      if (!q) {
+        this._showStatus(
+          "Digite um número (ex.: #363) ou uma palavra do título para ir até o episódio.",
+          true,
+        );
+        return;
+      }
+      if (!this.graph) {
+        this._showStatus("O mapa ainda está carregando — tente de novo em instantes.");
+        return;
+      }
       const numMatch = q.replace(/^#/, "");
       if (this.graph.hasNode(numMatch)) {
         this.selectNode(numMatch, true);
+        this._restoreSummaryStatus();
         return;
       }
       let found = null;
@@ -435,10 +575,21 @@ export class GraphView {
       });
       if (found) {
         this.selectNode(found, true);
+        this._restoreSummaryStatus();
+        return;
       }
+      this._showStatus(
+        `Nenhum episódio encontrado para “${rawQ}” — tente um número (ex.: #363) ou uma palavra do título.`,
+        true,
+      );
     };
 
     this.searchBtn?.addEventListener("click", doSearch);
+    this.searchInput?.addEventListener("input", () => {
+      if (this.statusEl && !this.statusEl.hidden && this.statusEl.classList.contains("error")) {
+        this._restoreSummaryStatus();
+      }
+    });
     this.searchInput?.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
@@ -461,6 +612,7 @@ export class GraphView {
     if (this.backboneFilterEl) this.backboneFilterEl.hidden = nextMode === "ego";
     if (this.timelineRulerEl) this.timelineRulerEl.hidden = nextMode !== "timeline";
     if (this.egoHeadersEl) this.egoHeadersEl.hidden = nextMode !== "ego";
+    this._updateFiltersBadge();
 
     if (!this.graph) return;
     this._stopGraphMotion();
@@ -530,8 +682,7 @@ export class GraphView {
 
   async load() {
     this.loading = true;
-    this.statusEl.textContent = "Carregando mapa de conexões e grupos de temas...";
-    this.statusEl.hidden = false;
+    this._showStatus("Carregando mapa de conexões e grupos de temas...");
 
     try {
       const [payload, atlas] = await Promise.all([
@@ -550,13 +701,23 @@ export class GraphView {
       this._buildSigma(payload);
       this.loaded = true;
 
-      this.statusEl.textContent =
-        `${payload.summary.nodes} episódios · ${payload.summary.citations} citações entre episódios · ` +
-        `${payload.summary.semantic_bridges} conexões por afinidade · ` +
-        `${payload.summary.cocitations} pares com o mesmo estudo. Passe o mouse para iluminar conexões ou alterne entre Constelação, Linha do Tempo e Foco no Episódio.`;
-    } catch (err) {
-      this.statusEl.textContent = `Não foi possível carregar o mapa de conexões (${err.message}).`;
-      this.statusEl.classList.add("error");
+      const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
+      this.summaryStatusText =
+        `${fmt(payload.summary.nodes)} episódios · ${fmt(payload.summary.citations)} citações · ` +
+        `${fmt(payload.summary.semantic_bridges)} temas irmãos · ${fmt(payload.summary.cocitations)} estudos em comum`;
+      if (this.headerStatsEl) this.headerStatsEl.textContent = this.summaryStatusText;
+      this._updateFiltersBadge();
+      this._restoreSummaryStatus();
+    } catch {
+      this._showStatus(
+        "Não foi possível carregar o mapa de conexões agora. Tente novamente em instantes.",
+        true,
+      );
+      if (this.headerStatsEl) this.headerStatsEl.textContent = "Mapa temporariamente indisponível.";
+      if (this.colorLegendEl) {
+        this.colorLegendEl.hidden = true;
+        this.colorLegendEl.innerHTML = "";
+      }
     } finally {
       this.loading = false;
     }
@@ -567,6 +728,10 @@ export class GraphView {
     if (this.renderer) {
       this.renderer.kill();
       this.renderer = null;
+    }
+    if (this.colorLegendEl) {
+      this.colorLegendEl.hidden = true;
+      this.colorLegendEl.innerHTML = "";
     }
 
     const graph = new Graph({ multi: true, type: "directed" });
@@ -594,8 +759,8 @@ export class GraphView {
       const initY = atlasPt?.y != null ? Number(atlasPt.y) * 60 : Math.sin(angle) * radius;
 
       graph.addNode(id, {
-        label: shortCanvasLabel(node.id, node.title, 24),
-        hoverLabel: shortCanvasLabel(node.id, node.title, 48),
+        label: shortCanvasLabel(node.id, node.title, 36, false),
+        hoverLabel: shortCanvasLabel(node.id, node.title, 78, true),
         x: initX,
         y: initY,
         size: 3.4,
@@ -606,6 +771,7 @@ export class GraphView {
 
     // Layer 1: Citations
     let citCount = 0;
+    const ec = edgeColors();
     for (const c of payload.citations || []) {
       const src = String(c.source_node);
       const tgt = String(c.target_node);
@@ -615,8 +781,8 @@ export class GraphView {
       graph.addEdgeWithKey(key, src, tgt, {
         layer: "citations",
         status: c.status,
-        activeColor: c.status === "discovered_missing" ? EDGE_COLORS.discovered : st.color,
-        color: EDGE_COLORS.restCitation,
+        activeColor: c.status === "discovered_missing" ? ec.discovered : st.color,
+        color: ec.restCitation,
         size: 0.75,
         type: "arrow",
       });
@@ -632,8 +798,8 @@ export class GraphView {
       const key = `br:${src}<->${tgt}:${brCount++}`;
       graph.addEdgeWithKey(key, src, tgt, {
         layer: "semantic_bridges",
-        activeColor: EDGE_COLORS.bridge,
-        color: EDGE_COLORS.restBridge,
+        activeColor: ec.bridge,
+        color: ec.restBridge,
         size: 1.0,
         type: "line",
       });
@@ -649,8 +815,8 @@ export class GraphView {
       const key = `co:${src}<->${tgt}:${coCount++}`;
       graph.addEdgeWithKey(key, src, tgt, {
         layer: "cocitations",
-        activeColor: EDGE_COLORS.cocit,
-        color: EDGE_COLORS.restCocit,
+        activeColor: ec.cocit,
+        color: ec.restCocit,
         size: 1.0,
         type: "line",
       });
@@ -661,14 +827,15 @@ export class GraphView {
     this.countBridges.textContent = String(brCount);
     this.countCocitations.textContent = String(coCount);
 
-    // Compute degrees + top hubs + sleeker node radii (half the old size for breathing room!)
+    // Compute degrees + citation-weighted node radii so top-cited pillar hubs clearly pop
     const ranked = [];
-    let maxDeg = 1;
+    let maxScore = 1;
     graph.forEachNode((id) => {
       const deg = graph.degree(id);
       const inDeg = graph.inDegree(id);
-      maxDeg = Math.max(maxDeg, deg);
-      ranked.push({ id, deg, inDeg });
+      const score = inDeg * 0.85 + deg * 0.15;
+      maxScore = Math.max(maxScore, score);
+      ranked.push({ id, deg, inDeg, score });
     });
     ranked.sort((a, b) => b.inDeg - a.inDeg || b.deg - a.deg);
     this.topHubIds = new Set(ranked.slice(0, 14).map((r) => r.id));
@@ -688,10 +855,12 @@ export class GraphView {
     this.restLabelIds = restLabels;
 
     const sizeMap = new Map();
-    for (const { id, deg } of ranked) {
-      const sz = 2.4 + Math.sqrt(deg / maxDeg) * 5.6;
+    for (const { id, deg, inDeg, score } of ranked) {
+      const t = Math.max(0, Math.min(1, score / maxScore));
+      const sz = 2.2 + Math.pow(t, 1.15) * 11.8;
       graph.setNodeAttribute(id, "size", sz);
       graph.setNodeAttribute(id, "deg", deg);
+      graph.setNodeAttribute(id, "inDeg", inDeg);
       sizeMap.set(id, sz);
     }
 
@@ -738,7 +907,7 @@ export class GraphView {
         this.posConstellation.set(id, { x: nx, y: ny });
       }
 
-      separateOverlaps(this.posConstellation, sizeMap, { minPad: 2.8, iterations: 52, lockX: 0 });
+      separateOverlaps(this.posConstellation, sizeMap, { minPad: 3.0, iterations: 60, lockX: 0 });
       this._applyPositions(this.posConstellation);
     } else {
       // Fallback: High-repulsion ForceAtlas2 without strongGravityMode
@@ -758,7 +927,7 @@ export class GraphView {
       graph.forEachNode((id, attrs) => {
         this.posConstellation.set(id, { x: attrs.x, y: attrs.y });
       });
-      separateOverlaps(this.posConstellation, sizeMap, { minPad: 2.8, iterations: 44, lockX: 0 });
+      separateOverlaps(this.posConstellation, sizeMap, { minPad: 3.0, iterations: 52, lockX: 0 });
       this._applyPositions(this.posConstellation);
     }
 
@@ -807,18 +976,19 @@ export class GraphView {
         arrow: EdgeArrowProgram,
         line: EdgeLineProgram,
       },
-      labelColor: { color: "#f6f1e6" },
+      labelColor: { color: isDarkTheme() ? "#f6f1e6" : "#141414" },
       labelFont: "DM Sans, sans-serif",
       labelSize: 11,
       labelWeight: "600",
       labelRenderedSizeThreshold: 6.2,
       labelDensity: 0.03,
-      labelGridCellSize: 155,
-      defaultDrawNodeHover: drawDarkNodeHover,
+      labelGridCellSize: 175,
+      defaultDrawNodeHover: drawThemeNodeHover,
       zIndex: true,
       nodeReducer: (node, data) => this._nodeReducer(node, data),
       edgeReducer: (edge, data) => this._edgeReducer(edge, data),
     });
+    this._renderColorLegend();
 
     // Instant Hover Focus + Context!
     this.renderer.on("enterNode", ({ node }) => {
@@ -853,7 +1023,7 @@ export class GraphView {
     const mode = this.colorModeEl?.value || "topic";
     if (mode === "year") return yearColor(node.year);
     if (node.cluster_id != null) return topicColor(node.cluster_id);
-    return node.in_nodes_csv ? yearColor(node.year) : NODE_COLORS.newEpisode;
+    return node.in_nodes_csv ? yearColor(node.year) : nodeColors().newEpisode;
   }
 
   _recolorNodes() {
@@ -1024,6 +1194,7 @@ export class GraphView {
   }
 
   _nodeReducer(node, data) {
+    const nc = nodeColors();
     const res = { ...data };
 
     // Ego mode hides every non-neighborhood node completely
@@ -1038,12 +1209,12 @@ export class GraphView {
     if (this.selectedEdge) {
       const [src, tgt] = this.graph.extremities(this.selectedEdge);
       if (node === src || node === tgt) {
-        res.color = NODE_COLORS.selected;
+        res.color = nc.selected;
         res.size = Math.max(data.size || 5, 9);
         res.zIndex = 3;
         res.forceLabel = true;
       } else {
-        res.color = NODE_COLORS.dimmed;
+        res.color = nc.dimmed;
         res.size = 2.0;
         res.label = null;
       }
@@ -1052,8 +1223,8 @@ export class GraphView {
 
     if (focusNode) {
       if (node === focusNode) {
-        res.color = node === this.selectedNode ? NODE_COLORS.selected : NODE_COLORS.hovered;
-        res.size = Math.max((data.size || 5) * 1.45, 10.5);
+        res.color = node === this.selectedNode ? nc.selected : nc.hovered;
+        res.size = Math.max((data.size || 5) * 1.25, 11.0);
         res.zIndex = 3;
         res.forceLabel = true;
       } else if (this._isVisibleNeighbor(focusNode, node)) {
@@ -1069,7 +1240,7 @@ export class GraphView {
         res.size = Math.min(data.size || 4, 4.2);
         res.forceLabel = false;
       } else {
-        res.color = NODE_COLORS.dimmed;
+        res.color = nc.dimmed;
         res.size = 2.0;
         res.label = null;
       }
@@ -1077,10 +1248,15 @@ export class GraphView {
     }
 
     if (!inBackbone) {
-      res.color = NODE_COLORS.nonBackbone;
+      res.color = nc.nonBackbone;
       res.size = 1.8;
       res.label = null;
       return res;
+    }
+
+    // Keep year columns tidy in Timeline mode while Constellation shows the full hierarchy
+    if (this.mode === "timeline") {
+      res.size = 2.2 + Math.max(0, (res.size || 2.2) - 2.2) * 0.68;
     }
 
     // At rest: only curated anchor hubs keep labels so canvas stays ultra-clean
@@ -1101,6 +1277,7 @@ export class GraphView {
   }
 
   _edgeReducer(edge, data) {
+    const ec = edgeColors();
     const res = { ...data };
     if (!this._isEdgeLayerVisible(data)) {
       res.hidden = true;
@@ -1119,7 +1296,7 @@ export class GraphView {
       if (edge !== this.selectedEdge) {
         res.hidden = true;
       } else {
-        res.color = data.activeColor || EDGE_COLORS.outCitation;
+        res.color = data.activeColor || ec.outCitation;
         res.size = 2.8;
       }
       return res;
@@ -1129,12 +1306,12 @@ export class GraphView {
     if (focusNode) {
       if (src !== focusNode && tgt !== focusNode) {
         res.hidden = this.mode !== "ego";
-        res.color = EDGE_COLORS.egoSecondary;
+        res.color = ec.egoSecondary;
         res.size = 0.55;
       } else {
         if (data.layer === "citations") {
-          if (data.status === "discovered_missing") res.color = EDGE_COLORS.discovered;
-          else res.color = src === focusNode ? EDGE_COLORS.outCitation : EDGE_COLORS.inCitation;
+          if (data.status === "discovered_missing") res.color = ec.discovered;
+          else res.color = src === focusNode ? ec.outCitation : ec.inCitation;
         } else {
           res.color = data.activeColor;
         }
@@ -1150,19 +1327,19 @@ export class GraphView {
     }
 
     // At rest on Constellation / Timeline: hide dense citation web unless user toggles "Teia em repouso"
-    // Semantic bridges (58) and co-citations (15) remain subtly visible in dark-blended hex!
+    // Semantic bridges (58) and co-citations (15) remain subtly visible in theme-blended hex!
     if (data.layer === "citations") {
       if (!this.toggleBgEdges?.checked) {
         res.hidden = true;
         return res;
       }
-      res.color = data.status === "discovered_missing" ? EDGE_COLORS.restDiscovered : EDGE_COLORS.restCitation;
+      res.color = data.status === "discovered_missing" ? ec.restDiscovered : ec.restCitation;
       res.size = data.status === "discovered_missing" ? 0.8 : 0.55;
     } else if (data.layer === "semantic_bridges") {
-      res.color = EDGE_COLORS.restBridge;
+      res.color = ec.restBridge;
       res.size = 0.9;
     } else if (data.layer === "cocitations") {
-      res.color = EDGE_COLORS.restCocit;
+      res.color = ec.restCocit;
       res.size = 1.0;
     }
     return res;
@@ -1203,9 +1380,9 @@ export class GraphView {
         <p><strong>Passe o mouse</strong> sobre qualquer episódio para iluminar instantaneamente quem ele citou (azul) e quem o citou depois (âmbar).</p>
         <p>Use <strong>Linha do Tempo</strong> para acompanhar 2016–2026 ou <strong>Foco no Episódio</strong> para ver apenas um episódio e suas conexões diretas.</p>
         <div class="legend-list">
-          <div class="legend-row"><span class="swatch swatch-solid"></span> <strong>Citações entre episódios</strong> (citou → azul · citado por ← âmbar)</div>
-          <div class="legend-row"><span class="swatch swatch-dashed"></span> <strong>Temas irmãos</strong> (roxo — assuntos parecidos sem citação direta)</div>
-          <div class="legend-row"><span class="swatch swatch-dotted"></span> <strong>Mesmo estudo</strong> (turquesa — citam a mesma fonte)</div>
+          <div class="legend-row"><span class="swatch swatch-solid"></span><span><strong>Citações entre episódios</strong> (citou → azul · citado por ← âmbar)</span></div>
+          <div class="legend-row"><span class="swatch swatch-dashed"></span><span><strong>Temas irmãos</strong> (roxo — assuntos parecidos sem citação direta)</span></div>
+          <div class="legend-row"><span class="swatch swatch-dotted"></span><span><strong>Mesmo estudo citado</strong> (turquesa — citam a mesma fonte)</span></div>
         </div>
         <div class="card-actions" style="margin-top:0.85rem">
           <button type="button" id="inspFocusClassicBtn" class="btn btn-primary btn-sm">Explorar #159 em foco</button>
@@ -1289,7 +1466,7 @@ export class GraphView {
     const drawerBtn = document.createElement("button");
     drawerBtn.type = "button";
     drawerBtn.className = "btn btn-secondary btn-xs";
-    drawerBtn.textContent = "Ficha completa";
+    drawerBtn.textContent = "Abrir episódio";
     drawerBtn.addEventListener("click", () => this.overlays.openEpisode(node.file_id));
     actions.appendChild(drawerBtn);
 
@@ -1350,7 +1527,7 @@ export class GraphView {
     // Uncited semantic bridges
     const brSec = document.createElement("div");
     brSec.className = "inspector-section";
-    brSec.innerHTML = `<h4>Temas irmãos sem citação direta (${bridges.length})</h4>`;
+    brSec.innerHTML = `<h4>Temas irmãos (sem citação) (${bridges.length})</h4>`;
     if (bridges.length === 0) {
       brSec.innerHTML += `<p class="muted-sm">Nenhum episódio irmão destacado para este episódio.</p>`;
     } else {
@@ -1391,7 +1568,7 @@ export class GraphView {
     // Co-citations
     const coSec = document.createElement("div");
     coSec.className = "inspector-section";
-    coSec.innerHTML = `<h4>Mesma referência científica (${cocits.length})</h4>`;
+    coSec.innerHTML = `<h4>Mesmo estudo citado (${cocits.length})</h4>`;
     if (cocits.length === 0) {
       coSec.innerHTML += `<p class="muted-sm">Nenhum outro episódio cita exatamente a mesma fonte.</p>`;
     } else {
@@ -1495,7 +1672,7 @@ export class GraphView {
       const covA = coverImgHtml(co.source_node, `#${co.source_node}`, "sm");
       const covB = coverImgHtml(co.target_node, `#${co.target_node}`, "sm");
       box.innerHTML = `
-        <div class="card-meta"><span class="badge badge-ref">${co.shared_count} artigo(s) em comum</span></div>
+        <div class="card-meta"><span class="badge badge-ref">Mesmo estudo citado · ${co.shared_count} artigo(s) em comum</span></div>
         ${covA && covB ? `<div class="cover-pair" style="margin:0.55rem 0">${covA}<span class="cover-pair-sep" aria-hidden="true">×</span>${covB}</div>` : ""}
         <h3>#${co.source_node} × #${co.target_node}</h3>
       `;

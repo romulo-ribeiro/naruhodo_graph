@@ -7,12 +7,8 @@ import {
   loadInterviews,
 } from "../interviews.js";
 import { defaultLiveStats, loadLiveStats } from "../liveStats.js";
-import { ICON_PLAY, apiFetch, escapeHtml, formatDurationMin, formatTime } from "../utils.js";
-
-const YEAR_RAMP = [
-  "#94a3b8", "#7b8fb2", "#647ca8", "#4e6aa0", "#3b5998",
-  "#2e4da0", "#2548b0", "#1f44be", "#1d46cc", "#1d4ed8", "#14266b",
-];
+import { edgeColors, isDarkTheme, yearColor } from "../palettes.js";
+import { ICON_PLAY, apiFetch, compactEpisodeTitle, escapeHtml, formatDurationMin, formatTime, wrapSvgLines } from "../utils.js";
 
 const RHYTHM_BLOCKS = ["K", "K", "A", "A", "K", "A", "A", "A", "K", "A", "A"];
 
@@ -43,61 +39,86 @@ const STARTER_TRAILS = [
 
 const PLAY_SVG = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 2L12 7L3.5 12V2Z" fill="currentColor"/></svg>';
 
+const fieldColor = (meta) => (isDarkTheme() ? meta.color : meta.paperColor || meta.color);
+
 function buildConstellationSvg(layers, br) {
+  const dark = isDarkTheme();
   let seed = 42;
   const rnd = () => {
     seed = (seed * 1664525 + 1013904223) % 4294967296;
     return seed / 4294967296;
   };
+  const starAccent = dark ? "#60a5fa" : "#2563eb";
+  const starBase = dark ? "#a8b0c0" : "#64748b";
+  const starOpacity = dark ? "0.22" : "0.26";
   const stars = [];
   for (let i = 0; i < 110; i++) {
     const a = rnd() * Math.PI * 2;
     const r = Math.sqrt(rnd());
-    stars.push([390 + Math.cos(a) * r * 350, 185 + Math.sin(a) * r * 145, 2 + rnd() * 2.5, i % 5 === 0 ? "#60a5fa" : "#a8b0c0"]);
+    stars.push([390 + Math.cos(a) * r * 350, 185 + Math.sin(a) * r * 145, 2 + rnd() * 2.5, i % 5 === 0 ? starAccent : starBase]);
   }
   const starMarkup = stars
-    .map(([x, y, r, c]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${c}" opacity="0.22"/>`)
+    .map(([x, y, r, c]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${c}" opacity="${starOpacity}"/>`)
     .join("");
 
   const idA = br?.nodeA || "83";
   const idB = br?.nodeB || "123";
+  const ec = edgeColors();
+  const edgeCit = ec.outCitation;
+  const edgeAud = ec.discovered;
+  const edgeCoc = ec.cocit;
+  const edgeBrg = ec.bridge;
   const edges = [
-    { key: "cit", from: "363", to: "155", x1: 145, y1: 148, x2: 382, y2: 96, stroke: "#60a5fa", dash: "" },
-    { key: "cit", from: "155", to: "450", x1: 382, y1: 96, x2: 632, y2: 148, stroke: "#60a5fa", dash: "" },
-    { key: "aud", from: "155", to: "467", x1: 382, y1: 96, x2: 404, y2: 222, stroke: "#34d399", dash: "" },
-    { key: "coc", from: "363", to: idA, x1: 145, y1: 148, x2: 196, y2: 288, stroke: "#fbbf24", dash: 'stroke-dasharray="3 5"' },
-    { key: "brg", from: idA, to: idB, x1: 196, y1: 288, x2: 608, y2: 288, stroke: "#c084fc", dash: 'stroke-dasharray="8 6"' },
+    { key: "cit", from: "363", to: "155", x1: 155, y1: 148, x2: 388, y2: 92, stroke: edgeCit, dash: "" },
+    { key: "cit", from: "155", to: "450", x1: 388, y1: 92, x2: 625, y2: 148, stroke: edgeCit, dash: "" },
+    { key: "aud", from: "155", to: "467", x1: 388, y1: 92, x2: 404, y2: 212, stroke: edgeAud, dash: "" },
+    { key: "coc", from: "363", to: idA, x1: 155, y1: 148, x2: 196, y2: 294, stroke: edgeCoc, dash: 'stroke-dasharray="3 5"' },
+    { key: "brg", from: idA, to: idB, x1: 196, y1: 294, x2: 604, y2: 294, stroke: edgeBrg, dash: 'stroke-dasharray="8 6"' },
   ];
   const edgeMarkup = edges
     .filter((e) => layers[e.key])
     .map((e) => `<line data-edge-from="${escapeHtml(e.from)}" data-edge-to="${escapeHtml(e.to)}" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}" stroke="${e.stroke}" stroke-width="2.5" ${e.dash} opacity="0.92"/>`)
     .join("");
 
-  const clip = (s) => (String(s || "").length > 24 ? `${String(s).slice(0, 23).trimEnd()}…` : String(s || ""));
-  const lblA = `#${idA} · ${clip(br?.titleA || "O que são sonhos?")}`;
-  const lblB = `#${idB} · ${clip(br?.titleB || "Como funciona o sono?")}`;
+  const lblA = `#${idA} · ${compactEpisodeTitle(br?.titleA || "O que são sonhos?", 30)}`;
+  const lblB = `#${idB} · ${compactEpisodeTitle(br?.titleB || "O que é e como funciona o sonho lúcido?", 30)}`;
+
+  const nodeBlue = dark ? "#60a5fa" : "#2563eb";
+  const nodeHub = dark ? "#d9f99d" : "#14266b";
+  const nodeGreen = dark ? "#34d399" : "#059669";
+  const nodePurple = dark ? "#c084fc" : "#7c3aed";
+  const nodeStroke = dark ? "#0f1115" : "#f8f7f3";
+  const idTextFill = dark ? "#0f1115" : "#ffffff";
+  const labelTextFill = dark ? "#f6f1e6" : "#141414";
 
   const nodes = [
-    { id: "363", x: 145, y: 148, r: 21, fill: "#60a5fa", lbl: "#363 · Jejum de dopamina", lx: 145, ly: 112 },
-    { id: "155", x: 382, y: 96, r: 25, fill: "#d9f99d", lbl: "#155 · Resgatado no áudio (#467)", lx: 382, ly: 56 },
-    { id: "450", x: 632, y: 148, r: 19, fill: "#60a5fa", lbl: "#450 · IA & Cognição", lx: 632, ly: 114 },
-    { id: "467", x: 404, y: 222, r: 19, fill: "#34d399", lbl: "#467 · Áudio resgatou +3", lx: 520, ly: 226 },
-    { id: idA, x: 196, y: 288, r: 21, fill: "#c084fc", lbl: lblA, lx: 196, ly: 332 },
-    { id: idB, x: 608, y: 288, r: 21, fill: "#c084fc", lbl: lblB, lx: 608, ly: 332 },
+    { id: "363", x: 155, y: 148, r: 24, fill: nodeBlue, lbl: "#363 · Jejum de dopamina funciona?", lx: 155, ly: 108 },
+    { id: "155", x: 388, y: 92, r: 28, fill: nodeHub, lbl: "#155 · Tomar decisões cansa o cérebro?", lx: 388, ly: 48 },
+    { id: "450", x: 625, y: 148, r: 22, fill: nodeBlue, lbl: "#450 · IA afeta nossa cognição?", lx: 625, ly: 108 },
+    { id: "467", x: 404, y: 212, r: 22, fill: nodeGreen, lbl: "#467 · Como tomar decisões sob pressão?", lx: 404, ly: 252 },
+    { id: idA, x: 196, y: 294, r: 24, fill: nodePurple, lbl: lblA, lx: 196, ly: 340 },
+    { id: idB, x: 604, y: 294, r: 24, fill: nodePurple, lbl: lblB, lx: 604, ly: 340 },
   ];
   const nodeMarkup = nodes
-    .map(
-      (n) => `
-      <g class="constellation-node" data-node-id="${n.id}" data-base-x="${n.x}" data-base-y="${n.y}" tabindex="0" role="button" aria-label="Abrir episódio ${escapeHtml(n.lbl)}">
-        <circle cx="${n.x}" cy="${n.y}" r="${n.r + 8}" fill="${n.fill}" opacity="0.16"/>
-        <circle cx="${n.x}" cy="${n.y}" r="${n.r}" fill="${n.fill}" stroke="#0f1115" stroke-width="2"/>
-        <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" fill="#0f1115" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">#${n.id}</text>
-        <text x="${n.lx}" y="${n.ly}" text-anchor="middle" fill="#f6f1e6" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">${escapeHtml(n.lbl)}</text>
-      </g>`
-    )
+    .map((n) => {
+      const coverUrl = getCoverUrl(n.id);
+      const innerR = n.r - 2.5;
+      const safeId = escapeHtml(n.id);
+      const innerMedia = coverUrl
+        ? `<clipPath id="const-clip-${safeId}"><circle cx="${n.x}" cy="${n.y}" r="${innerR}"/></clipPath><image href="${escapeHtml(coverUrl)}" x="${(n.x - innerR).toFixed(1)}" y="${(n.y - innerR).toFixed(1)}" width="${(innerR * 2).toFixed(1)}" height="${(innerR * 2).toFixed(1)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#const-clip-${safeId})"/>`
+        : `<text x="${n.x}" y="${n.y + 4}" text-anchor="middle" fill="${idTextFill}" font-family="DM Sans, sans-serif" font-size="11" font-weight="700">#${safeId}</text>`;
+      return `
+      <g class="constellation-node" data-node-id="${safeId}" data-base-x="${n.x}" data-base-y="${n.y}" tabindex="0" role="button" aria-label="Abrir episódio ${escapeHtml(n.lbl)}">
+        <title>${escapeHtml(n.lbl)}. Clique para abrir o episódio.</title>
+        <circle cx="${n.x}" cy="${n.y}" r="${n.r + 8}" fill="${n.fill}" opacity="0.18"/>
+        <circle cx="${n.x}" cy="${n.y}" r="${n.r + 1.5}" fill="${n.fill}" stroke="${nodeStroke}" stroke-width="2"/>
+        ${innerMedia}
+        <text x="${n.lx}" y="${n.ly}" text-anchor="middle" fill="${labelTextFill}" font-family="DM Sans, sans-serif" font-size="10.5" font-weight="700">${escapeHtml(n.lbl)}</text>
+      </g>`;
+    })
     .join("");
 
-  return `<svg class="constellation-svg" viewBox="0 0 780 360" role="img" aria-label="Constelação de 487 episódios com 6 nós em destaque">${starMarkup}${edgeMarkup}${nodeMarkup}</svg>`;
+  return `<svg class="constellation-svg" viewBox="0 0 780 364" role="img" aria-label="Constelação de 487 episódios com 6 nós em destaque">${starMarkup}${edgeMarkup}${nodeMarkup}</svg>`;
 }
 
 export class RetroView {
@@ -113,7 +134,7 @@ export class RetroView {
 
     this.layers = { cit: true, aud: true, brg: true, coc: true };
     this.activeFilter = "all";
-    this.searchQuery = "metodologias de mudança de hábitos";
+    this.searchQuery = "";
     this.searchResults = null;
     this.liveData = defaultLiveStats();
     this.interviewData = null;
@@ -138,6 +159,7 @@ export class RetroView {
     this._render();
     this._hydrateLiveData();
     onCoversReady(() => this._render());
+    window.addEventListener("naruhodo:theme-change", () => this._render());
   }
 
   openInterviews() {
@@ -629,8 +651,56 @@ export class RetroView {
       toggle.hidden = !showToggle;
       toggle.textContent = this.interviewShowAll ? "Mostrar apenas os 12 mais recentes ↑" : `Mostrar todos os ${filtered.length} convidados ↓`;
     }
+    this._updateInterviewActiveFilters();
     this._bindInterviewActions(slot);
     this._bindCardActions(slot);
+  }
+
+  _renderInterviewActiveFiltersHtml() {
+    const pills = [];
+    if (this.interviewField !== "all") {
+      const label = INTERVIEW_FIELDS[this.interviewField]?.short || this.interviewField;
+      pills.push(`<button type="button" class="retro-chip active" data-clear-interview-field aria-label="Remover filtro de área ${escapeHtml(label)}">Área: ${escapeHtml(label)} ×</button>`);
+    }
+    if (this.interviewYear !== "all") {
+      pills.push(`<button type="button" class="retro-chip active" data-clear-interview-year aria-label="Remover filtro de ano ${escapeHtml(String(this.interviewYear))}">Ano: ${escapeHtml(String(this.interviewYear))} ×</button>`);
+    }
+    if (!pills.length) return "";
+    return `${pills.join("")}<button type="button" class="retro-chip" data-clear-all-interview-filters>Limpar filtros</button>`;
+  }
+
+  _updateInterviewActiveFilters() {
+    const bar = this.container?.querySelector("#retroInterviewActiveFilters");
+    if (!bar) return;
+    const html = this._renderInterviewActiveFiltersHtml();
+    bar.innerHTML = html;
+    bar.hidden = !html;
+    bar.querySelector("[data-clear-interview-field]")?.addEventListener("click", () => {
+      this.interviewField = "all";
+      this._updateFieldMapState();
+      this._updateInterviewGrid();
+    });
+    bar.querySelector("[data-clear-interview-year]")?.addEventListener("click", () => {
+      this.interviewYear = "all";
+      this.container?.querySelectorAll("[data-interview-year]").forEach((b) => {
+        const active = b.dataset.interviewYear === "all";
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      this._updateFieldMapState();
+      this._updateInterviewGrid();
+    });
+    bar.querySelector("[data-clear-all-interview-filters]")?.addEventListener("click", () => {
+      this.interviewField = "all";
+      this.interviewYear = "all";
+      this.container?.querySelectorAll("[data-interview-year]").forEach((b) => {
+        const active = b.dataset.interviewYear === "all";
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      this._updateFieldMapState();
+      this._updateInterviewGrid();
+    });
   }
 
   _playInterview(fileId) {
@@ -706,16 +776,18 @@ export class RetroView {
       `<button type="button" class="field-legend-btn ${this.interviewField === "all" ? "active" : ""}" data-interview-field="all" aria-pressed="${this.interviewField === "all"}">Todos <span class="field-legend-count">${all.length}</span></button>`,
       ...fields.map((f) => {
         const meta = INTERVIEW_FIELDS[f];
+        const color = fieldColor(meta);
         const rows = groups[f];
         const hrs = rows.reduce((sum, r) => sum + Number(r.duration_sec || 0), 0) / 3600;
         const active = this.interviewField === f;
-        return `<button type="button" class="field-legend-btn ${active ? "active" : ""}" data-interview-field="${f}" aria-pressed="${active}"><span class="field-legend-dot" style="background:${meta.color}"></span>${escapeHtml(meta.short)} <span class="field-legend-count">${rows.length} · ${hrs.toFixed(1).replace(".", ",")}h</span></button>`;
+        return `<button type="button" class="field-legend-btn ${active ? "active" : ""}" data-interview-field="${f}" aria-pressed="${active}"><span class="field-legend-dot" style="background:${color}"></span>${escapeHtml(meta.short)} <span class="field-legend-count">${rows.length} · ${hrs.toFixed(1).replace(".", ",")}h</span></button>`;
       }),
     ].join("");
 
     const clusters = fields
       .map((f) => {
         const meta = INTERVIEW_FIELDS[f];
+        const color = fieldColor(meta);
         const L = INTERVIEW_FIELD_LAYOUT[f] || INTERVIEW_FIELD_LAYOUT.outros;
         const nodes = [...groups[f]].sort((a, b) => Number(a.number || 0) - Number(b.number || 0));
         const nodeR = nodes.length > 20 ? 13 : 14;
@@ -731,19 +803,19 @@ export class RetroView {
             const clip = `clip-${it.file_id}`;
             const media = it.cover_url
               ? `<clipPath id="${clip}"><circle cx="${x}" cy="${y}" r="${innerR}"/></clipPath><image href="${escapeHtml(it.cover_url)}" x="${(x - innerR).toFixed(2)}" y="${(y - innerR).toFixed(2)}" width="${(innerR * 2).toFixed(2)}" height="${(innerR * 2).toFixed(2)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`
-              : `<text x="${x}" y="${(y + 3.5).toFixed(2)}" text-anchor="middle" fill="${meta.color}" font-size="10">${num}</text>`;
+              : `<text x="${x}" y="${(y + 3.5).toFixed(2)}" text-anchor="middle" fill="${color}" font-size="10">${num}</text>`;
             return `
-              <g class="field-guest" data-field="${f}" data-base-x="${x}" data-base-y="${y}" data-interview-play="${escapeHtml(it.file_id)}" data-guest-year="${escapeHtml(String(it.pub_date || "").slice(0, 4))}" tabindex="0" role="button" aria-label="Ouvir Entrevista #${num} ${escapeHtml(guest)}">
+              <g class="field-guest" data-field="${f}" data-base-x="${x}" data-base-y="${y}" data-interview-play="${escapeHtml(it.file_id)}" data-guest-year="${escapeHtml(String(it.pub_date || "").slice(0, 4))}" tabindex="-1" role="button" aria-label="Ouvir Entrevista #${num} ${escapeHtml(guest)}">
                 <title>Entrevista #${num} ${escapeHtml(guest)} — ${escapeHtml(it.role || meta.label)}. Clique para ouvir.</title>
-                <circle cx="${x}" cy="${y}" r="${nodeR}" fill="#0b1536" stroke="${meta.color}" stroke-width="1.6"/>
+                <circle cx="${x}" cy="${y}" r="${nodeR}" fill="var(--interview-card)" stroke="${color}" stroke-width="1.6"/>
                 ${media}
               </g>`;
           })
           .join("");
         return `
           <g class="field-cluster" data-field-cluster="${f}" role="group" aria-label="${escapeHtml(meta.label)}: ${nodes.length} convidados">
-            <circle class="field-cluster-bg" cx="${L.cx}" cy="${L.cy}" r="${L.r + 18}" fill="${meta.color}" fill-opacity="0.09" stroke="${meta.color}" stroke-opacity="0.42" stroke-width="1.5" stroke-dasharray="5 5"/>
-            <text class="field-cluster-label" x="${L.cx}" y="${L.labelY}" text-anchor="middle" fill="${meta.color}">${escapeHtml(meta.short.toUpperCase())} · ${nodes.length}</text>
+            <circle class="field-cluster-bg" cx="${L.cx}" cy="${L.cy}" r="${L.r + 18}" fill="${color}" fill-opacity="0.09" stroke="${color}" stroke-opacity="0.48" stroke-width="1.5" stroke-dasharray="5 5"/>
+            <text class="field-cluster-label" x="${L.cx}" y="${L.labelY}" text-anchor="middle" fill="${color}">${escapeHtml(meta.short.toUpperCase())} · ${nodes.length}</text>
             ${nodeMarkup}
           </g>`;
       })
@@ -779,19 +851,29 @@ export class RetroView {
     const maxDegree = Math.max(1, ...byDegree.map((d) => Number(d.count || 0)));
     const allInstitutions = byInstitution;
     const maxInstitution = Math.max(1, ...allInstitutions.map((i) => Number(i.count || 0)));
-    const degreeColors = {
-      doutorado: "#d9f99d",
-      mestrado: "#88cf58",
-      professor: "#60a5fa",
-      comunicacao: "#c084fc",
-      posdoc: "#fbbf24",
-    };
+    const dark = isDarkTheme();
+    const degreeColors = dark
+      ? {
+          doutorado: "#d9f99d",
+          mestrado: "#88cf58",
+          professor: "#60a5fa",
+          comunicacao: "#c084fc",
+          posdoc: "#fbbf24",
+        }
+      : {
+          doutorado: "#14266b",
+          mestrado: "#1d4ed8",
+          professor: "#047857",
+          comunicacao: "#7e22ce",
+          posdoc: "#b45309",
+        };
+    const instBarColor = dark ? "#60a5fa" : "#1d4ed8";
 
     const degreeHtml = byDegree
       .map((d) => {
         const count = Number(d.count || 0);
         const width = Math.round((count / maxDegree) * 100);
-        const color = degreeColors[d.key] || "#9ddd62";
+        const color = degreeColors[d.key] || (dark ? "#9ddd62" : "#14266b");
         return `
           <div class="origin-row">
             <div class="origin-row-head">
@@ -813,7 +895,7 @@ export class RetroView {
               <span class="origin-label origin-inst">${escapeHtml(item.name)}</span>
               <span class="origin-value">${count}</span>
             </div>
-            <div class="origin-track"><div class="origin-fill" style="width:${width}%;background:#60a5fa"></div></div>
+            <div class="origin-track"><div class="origin-fill" style="width:${width}%;background:${instBarColor}"></div></div>
           </div>`;
       })
       .join("");
@@ -884,43 +966,29 @@ export class RetroView {
     if (!concept) return "";
     const guests = (concept.guests || []).slice(0, 6);
     const episodes = (concept.theme_episodes || []).slice(0, 8);
-    const W = 1000;
-    const H = 430;
-    const cx = W / 2;
-    const cy = H / 2;
+    const W = 1040;
+    const H = 490;
+    const cx = 520;
+    const cy = 240;
 
     const placeArc = (idx, count, dir) => {
       const t = count <= 1 ? 0 : (idx / (count - 1)) * 2 - 1;
-      const angle = t * Math.PI * 0.38;
+      const angle = t * Math.PI * 0.42;
       return {
-        x: Number((cx + dir * Math.cos(angle) * 360).toFixed(2)),
-        y: Number((cy + Math.sin(angle) * 155).toFixed(2)),
+        x: Number((cx + dir * Math.cos(angle) * 345).toFixed(2)),
+        y: Number((cy + Math.sin(angle) * 180).toFixed(2)),
       };
     };
-    const wrapLabel = (text, maxChars = 16) => {
-      const words = String(text || "").split(/\s+/).filter(Boolean);
-      const lines = [];
-      let line = "";
-      for (const word of words) {
-        if (!line) line = word;
-        else if (`${line} ${word}`.length <= maxChars) line += ` ${word}`;
-        else {
-          lines.push(line);
-          line = word;
-        }
-        if (lines.length === 2) break;
-      }
-      if (lines.length < 2 && line) lines.push(line);
-      if (lines.length === 2 && words.join(" ").length > lines.join(" ").length + 1) {
-        lines[1] = `${lines[1].slice(0, Math.max(0, lines[1].length - 1))}…`;
-      }
-      return lines.slice(0, 2);
-    };
 
-    const centerLines = wrapLabel(concept.label, 14);
+    const renderTspans = (lines, x) =>
+      lines
+        .map((line, idx) => `<tspan x="${x}" dy="${idx === 0 ? 0 : 11}">${escapeHtml(line)}</tspan>`)
+        .join("");
+
+    const centerLines = wrapSvgLines(concept.label, 15, 2);
     const centerSvg = `
       <g class="bridge-center">
-        <circle cx="${cx}" cy="${cy}" r="66" fill="#0b1536" stroke="#d9f99d" stroke-width="2"/>
+        <circle cx="${cx}" cy="${cy}" r="66" fill="var(--interview-card)" stroke="var(--interview-accent)" stroke-width="2"/>
         <text x="${cx}" y="${cy - 10}" text-anchor="middle" class="bridge-center-kicker">CONCEITO</text>
         ${centerLines
           .map(
@@ -934,21 +1002,22 @@ export class RetroView {
       .map((g, idx) => {
         const pos = placeArc(idx, guests.length, -1);
         const item = this._getInterviews().find((it) => String(it.file_id) === String(g.file_id));
-        const color = INTERVIEW_FIELDS[g.field]?.color || "#94a3b8";
+        const fieldMeta = INTERVIEW_FIELDS[g.field] || INTERVIEW_FIELDS.outros;
+        const color = fieldColor(fieldMeta);
         const r = 23;
         const clipId = `bridge-clip-${g.file_id}`;
         const media = item?.cover_url
           ? `<clipPath id="${clipId}"><circle cx="${pos.x}" cy="${pos.y}" r="${r - 1.5}"/></clipPath><image href="${escapeHtml(item.cover_url)}" x="${(pos.x - r + 1.5).toFixed(2)}" y="${(pos.y - r + 1.5).toFixed(2)}" width="${(r - 1.5) * 2}" height="${(r - 1.5) * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})"/>`
           : `<text x="${pos.x}" y="${(pos.y + 4).toFixed(2)}" text-anchor="middle" class="bridge-node-num">${String(g.number ?? "").padStart(2, "0")}</text>`;
         const sec = Number(g.sample?.start_sec ?? 0);
-        const shortName = wrapLabel(g.guest, 15)[0] || g.guest;
+        const nameLines = wrapSvgLines(g.guest, 18, 2);
         return `
           <g class="bridge-node bridge-node-guest" data-bridge-play="${escapeHtml(g.file_id)}" data-bridge-sec="${sec}" tabindex="0" role="button" aria-label="Ouvir ${escapeHtml(g.guest)} em ${escapeHtml(concept.label)}">
             <title>${escapeHtml(g.guest)} — ${escapeHtml(g.field_label || "")} · ${Number(g.mentions || 0)}× ${escapeHtml(concept.label)}. Clique para ouvir o trecho.</title>
             <path d="M ${cx} ${cy} Q ${(cx + pos.x) / 2} ${cy} ${pos.x} ${pos.y}" class="bridge-edge" stroke="${color}"/>
-            <circle cx="${pos.x}" cy="${pos.y}" r="${r + 3}" fill="#0b1536" stroke="${color}" stroke-width="1.6"/>
+            <circle cx="${pos.x}" cy="${pos.y}" r="${r + 3}" fill="var(--interview-card)" stroke="${color}" stroke-width="1.6"/>
             ${media}
-            <text x="${pos.x}" y="${(pos.y + r + 16).toFixed(2)}" text-anchor="middle" class="bridge-node-label">${escapeHtml(shortName)}</text>
+            <text x="${pos.x}" y="${(pos.y + r + 15).toFixed(2)}" text-anchor="middle" class="bridge-node-label">${renderTspans(nameLines, pos.x)}</text>
           </g>`;
       })
       .join("");
@@ -959,15 +1028,15 @@ export class RetroView {
         const r = 21;
         const num = ep.episode_number != null ? `#${ep.episode_number}` : "EX";
         const sec = Number(ep.sample?.start_sec ?? 0);
-        const shortTitle = wrapLabel(this._shortEpisodeTitle(ep.episode_title), 15)[0] || num;
+        const epLines = wrapSvgLines(compactEpisodeTitle(ep.episode_title, 36), 20, 2);
         const fid = String(ep.file_id || ep.episode_number || "");
         return `
           <g class="bridge-node bridge-node-ep" data-play-ep="${escapeHtml(fid)}" data-play-sec="${sec}" data-play-title="${escapeHtml(ep.episode_title || "")}" data-play-speaker="${escapeHtml(ep.sample?.speaker || "")}" tabindex="0" role="button" aria-label="Ouvir ${escapeHtml(ep.episode_title || num)}">
             <title>${escapeHtml(ep.episode_title || num)} · ${Number(ep.mentions || 0)}× ${escapeHtml(concept.label)}. Clique para ouvir o trecho.</title>
             <path d="M ${cx} ${cy} Q ${(cx + pos.x) / 2} ${cy} ${pos.x} ${pos.y}" class="bridge-edge bridge-edge-ep"/>
-            <circle cx="${pos.x}" cy="${pos.y}" r="${r}" fill="#0f1b2e" stroke="#d9f99d" stroke-width="1.6"/>
+            <circle cx="${pos.x}" cy="${pos.y}" r="${r}" fill="var(--interview-card)" stroke="var(--interview-accent)" stroke-width="1.6"/>
             <text x="${pos.x}" y="${(pos.y + 3.5).toFixed(2)}" text-anchor="middle" class="bridge-node-ep-num">${escapeHtml(num)}</text>
-            <text x="${pos.x}" y="${(pos.y + r + 14).toFixed(2)}" text-anchor="middle" class="bridge-node-label">${escapeHtml(shortTitle)}</text>
+            <text x="${pos.x}" y="${(pos.y + r + 14).toFixed(2)}" text-anchor="middle" class="bridge-node-label">${renderTspans(epLines, pos.x)}</text>
           </g>`;
       })
       .join("");
@@ -1095,7 +1164,7 @@ export class RetroView {
         return `
           <div class="interview-year-col" title="${escapeHtml(String(y.year))}: ${count} episódios · ${escapeHtml(String(y.hours ?? ""))}h">
             <span class="interview-year-count">${count}</span>
-            <div class="interview-year-bar" style="height:${hPct}%"></div>
+            <div class="interview-year-bar" style="height:${hPct}%;background:${yearColor(y.year)}"></div>
             <span class="interview-year-label">'${String(y.year).slice(-2)}</span>
           </div>`;
       })
@@ -1160,6 +1229,7 @@ export class RetroView {
             <div class="retro-chip-group" role="group" aria-label="Filtrar entrevistas por ano">${yearChips}</div>
             <span class="interview-count" id="retroInterviewCount">${escapeHtml(this._interviewCountText(visible.length, filtered.length))}</span>
           </div>
+          <div id="retroInterviewActiveFilters" class="interview-active-filters" ${this.interviewField === "all" && this.interviewYear === "all" ? "hidden" : ""}>${this._renderInterviewActiveFiltersHtml()}</div>
 
           <div id="retroInterviewGrid" class="interview-grid">
             ${visible.length ? this._renderInterviewCardsHtml(visible) : `<div class="interview-empty">Nenhuma entrevista encontrada com esses filtros.</div>`}
@@ -1246,30 +1316,30 @@ export class RetroView {
             </div>
             <div class="retro-cta-row">
               <button type="button" class="btn-zine btn-zine-primary" data-play-ep="363" data-play-sec="2823" data-play-title="Naruhodo #363 — Jejum de dopamina funciona?" data-play-speaker="Altay">${ICON_PLAY} Ouvir a partir de 47:03</button>
-              <button type="button" class="btn-zine btn-zine-paper" data-open-ep="363">Ver episódio</button>
+              <button type="button" class="btn-zine btn-zine-paper" data-open-ep="363">Abrir episódio</button>
             </div>
           </article>
           <article class="retro-res-card">
             <div class="ep-entry-row">
-              ${cov187 ? `<button type="button" class="ep-cover-btn" data-open-ep="187" aria-label="Abrir ficha do episódio #187">${cov187}</button>` : ""}
+              ${cov187 ? `<button type="button" class="ep-cover-btn" data-open-ep="187" aria-label="Abrir episódio #187">${cov187}</button>` : ""}
               <div class="ep-entry-body">
                 <div class="retro-res-badges">
-                  <span class="retro-res-badge retro-res-badge-bib">ARTIGO CITADO · MUDANÇA DE HÁBITOS</span>
+                  <span class="retro-res-badge retro-res-badge-audio">TRECHO DO ÁUDIO · MUDANÇA DE HÁBITOS</span>
                   <span class="retro-res-badge retro-res-badge-time">26:47</span>
                 </div>
                 <h3 class="retro-res-title">Naruhodo #187 — Por que procrastinamos?</h3>
-                <p class="retro-res-body">Revisão sobre formação de hábitos, autocontrole, fricção ambiental e regulação emocional — um dos episódios mais conectados do acervo.</p>
+                <p class="retro-res-body">Conversa sobre formação de hábitos, autocontrole, atrito ambiental e regulação emocional — um dos episódios mais citados do acervo.</p>
               </div>
             </div>
             <div class="retro-cta-row">
-              <button type="button" class="btn-zine btn-zine-bib" data-play-ep="187" data-play-sec="1607" data-play-title="Naruhodo #187 — Por que procrastinamos?" data-play-speaker="Altay">${ICON_PLAY} Ouvir trecho · 26:47</button>
-              <button type="button" class="btn-zine btn-zine-paper" data-open-ep="187">Ver episódio</button>
+              <button type="button" class="btn-zine btn-zine-primary" data-play-ep="187" data-play-sec="1607" data-play-title="Naruhodo #187 — Por que procrastinamos?" data-play-speaker="Altay">${ICON_PLAY} Ouvir a partir de 26:47</button>
+              <button type="button" class="btn-zine btn-zine-paper" data-open-ep="187">Abrir episódio</button>
             </div>
           </article>
         </div>
         <div class="retro-pagination-bar">
-          <span>Mostrando 2 destaques para “${escapeHtml(this.searchQuery)}” · Busca por ideia + palavra exata</span>
-          <button type="button" class="retro-pag-link" data-open-full-search="${escapeHtml(this.searchQuery)}">VER TODOS OS RESULTADOS NA BUSCA COMPLETA →</button>
+          <span>2 destaques de exemplo · Ideia + palavra exata</span>
+          <button type="button" class="retro-pag-link" data-open-full-search="${escapeHtml(this.searchQuery)}">Abrir busca completa →</button>
         </div>`;
       this._bindCardActions(slot);
       return;
@@ -1283,7 +1353,7 @@ export class RetroView {
       slot.innerHTML = `
         <div class="retro-pagination-bar">
           <span>Nenhum trecho encontrado para “${escapeHtml(this.searchQuery)}”. Tente descrever a pergunta com outras palavras ou abra a busca completa.</span>
-          <button type="button" class="retro-pag-link" data-open-full-search="${escapeHtml(this.searchQuery)}">ABRIR BUSCA COMPLETA →</button>
+          <button type="button" class="retro-pag-link" data-open-full-search="${escapeHtml(this.searchQuery)}">Abrir busca completa →</button>
         </div>`;
       this._bindCardActions(slot);
       return;
@@ -1309,7 +1379,7 @@ export class RetroView {
           </div>
           <div class="retro-cta-row">
             <button type="button" class="btn-zine btn-zine-primary" data-play-ep="${escapeHtml(String(epKey))}" data-play-sec="${Math.floor(p.start_sec || 0)}" data-play-title="${escapeHtml(p.episode_title || "")}" data-play-speaker="${escapeHtml(p.speaker || "")}">${ICON_PLAY} Ouvir a partir de ${formatTime(p.start_sec)}</button>
-            <button type="button" class="btn-zine btn-zine-paper" data-open-ep="${escapeHtml(String(epKey))}">Ver episódio</button>
+            <button type="button" class="btn-zine btn-zine-paper" data-open-ep="${escapeHtml(String(epKey))}">Abrir episódio</button>
           </div>
         </article>`);
     }
@@ -1331,7 +1401,7 @@ export class RetroView {
             </div>
           </div>
           <div class="retro-cta-row">
-            <button type="button" class="btn-zine btn-zine-bib" data-open-ep="${escapeHtml(String(epKey))}">VER REFERÊNCIA NO EPISÓDIO</button>
+            <button type="button" class="btn-zine btn-zine-bib" data-open-ep="${escapeHtml(String(epKey))}">Abrir episódio</button>
           </div>
         </article>`);
     }
@@ -1339,8 +1409,8 @@ export class RetroView {
     slot.innerHTML = `
       <div class="retro-result-grid">${cards.join("")}</div>
       <div class="retro-pagination-bar">
-        <span>Mostrando ${cards.length} de ${total} resultados carregados para “${escapeHtml(this.searchQuery)}” · Busca por ideia + palavra exata</span>
-        <button type="button" class="retro-pag-link" data-open-full-search="${escapeHtml(this.searchQuery)}">VER TODOS NA BUSCA COMPLETA →</button>
+        <span>Mostrando ${cards.length} de ${total} trechos encontrados para “${escapeHtml(this.searchQuery)}”</span>
+        <button type="button" class="retro-pag-link" data-open-full-search="${escapeHtml(this.searchQuery)}">Ver todos na busca completa →</button>
       </div>`;
     this._bindCardActions(slot);
   }
@@ -1387,7 +1457,7 @@ export class RetroView {
         return `
           <div class="duration-col" title="${item.year}: ${item.avgMin.toFixed(1)} min">
             ${showVal ? `<span class="duration-val">${Math.round(item.avgMin)}m</span>` : ""}
-            <div class="duration-bar" style="height:${hPct}%;background:${YEAR_RAMP[idx % YEAR_RAMP.length]}"></div>
+            <div class="duration-bar" style="height:${hPct}%;background:${yearColor(item.year)}"></div>
             <span class="duration-yr">'${String(item.year).slice(-2)}</span>
           </div>`;
       })
@@ -1463,6 +1533,34 @@ export class RetroView {
     const cov467 = coverImgHtml("467", "Naruhodo #467", "sm");
     const cov160 = coverImgHtml("160", "Naruhodo #160 — A ciência consegue explicar tudo?", "sm");
 
+    const ei = d.editorInterventions;
+    const eiSpeeches = ei?.speeches || [];
+    const firstSpeech = eiSpeeches[0] || {
+      file_id: "112",
+      episode_number: 112,
+      episode_title: "Naruhodo #112 - Por que as pessoas têm medo de avião?",
+      start_sec: 199,
+    };
+    const lastSpeech = eiSpeeches[eiSpeeches.length - 1] || { file_id: "441", episode_number: 441 };
+    const firstEp = firstSpeech.episode_number ?? firstSpeech.file_id ?? "112";
+    const lastEp = lastSpeech.episode_number ?? lastSpeech.file_id ?? "441";
+    const firstSec = Number(firstSpeech.start_sec || 199);
+    const editorSpotlightHtml = ei?.totalSpeeches > 0 ? `
+      <article class="editor-spotlight-card">
+        <div class="editor-spotlight-copy">
+          <p class="retro-kicker" style="color:var(--zine-hanko);margin-bottom:0.3rem">BASTIDORES NO MICROFONE · O TERCEIRO ELEMENTO INVISÍVEL</p>
+          <h3 class="editor-spotlight-title">Reginaldo Cursino: ${ei.totalSpeeches} aparições faladas do editor</h3>
+          <p class="editor-spotlight-body">
+            Editor de áudio e sonoplasta do Naruhodo!, Reginaldo raramente larga a mesa de som — mas em ${ei.episodesCount} episódios (do #${escapeHtml(String(firstEp))} ao #${escapeHtml(String(lastEp))}, ~${ei.totalDurationMin} min ao todo) ele entrou no ar para mandar perguntas, contar causos ou responder ao Ken e ao Altay.
+          </p>
+        </div>
+        <div class="editor-spotlight-actions">
+          <button type="button" class="btn-zine btn-zine-primary" data-play-ep="${escapeHtml(String(firstSpeech.file_id))}" data-play-sec="${Math.floor(firstSec)}" data-play-title="${escapeHtml(firstSpeech.episode_title || `Naruhodo #${firstEp}`)}" data-play-speaker="Reginaldo Cursino">${ICON_PLAY} Ouvir #${escapeHtml(String(firstEp))} · ${formatTime(firstSec)}</button>
+          <button type="button" class="btn-zine btn-zine-secondary" data-nav-tab="ciencia" data-nav-target="editorSpeechesCard">Ver todas as ${ei.totalSpeeches} falas →</button>
+        </div>
+      </article>
+    ` : "";
+
     const themeTrackHtml = `
       <!-- PRÓLOGO · HERO -->
       <section id="retro-prologo" class="retro-band retro-band-ink retro-hero-band">
@@ -1476,8 +1574,7 @@ export class RetroView {
               </p>
               <div class="retro-cta-row">
                 <button type="button" class="btn-zine btn-zine-primary" data-play-ep="1" data-play-sec="0" data-play-title="Naruhodo #1 — Chá de camomila acalma?" data-play-speaker="Ken">${ICON_PLAY} Ouvir episódio #1</button>
-                <a href="#retro-ch1" class="btn-zine btn-zine-ink">Ler retrospectiva ↓</a>
-                <button type="button" class="btn-zine btn-zine-lime-ghost" id="retroOpenStoriesBtn">Abrir Stories (9:16)</button>
+                <button type="button" class="btn-zine btn-zine-ink" data-nav-tab="busca">Buscar no acervo</button>
               </div>
             </div>
 
@@ -1495,7 +1592,7 @@ export class RetroView {
                   <span class="hanko-seal-bot">2016 · 2026</span>
                 </div>
               </div>
-              <div class="poster-title">ANOS DE CIÊNCIA EM VOZ ALTA</div>
+              <div class="poster-title">10 ANOS DE CIÊNCIA EM VOZ ALTA</div>
               <p class="poster-quote">“O podcast pra quem tem fome de aprender.”</p>
               <div class="poster-foot">${d.episodes} EPISÓDIOS · KEN FUJIOKA &amp; ALTAY DE SOUZA</div>
             </div>
@@ -1506,7 +1603,7 @@ export class RetroView {
               ? `<div class="hero-cover-strip" aria-label="Capas marcantes da década (clique para abrir)">
                   <div class="hero-cover-strip-head">
                     <span><span class="b9-slash" aria-hidden="true"></span>CAPAS DA DÉCADA · #1 (2016) → #481 (2026)</span>
-                    <span class="hero-cover-credit">Ilustrações oficiais de Felipe Cruz / B9 · Clique para ouvir</span>
+                    <span class="hero-cover-credit">Ilustrações oficiais de Felipe Cruz / B9 · Clique para abrir o episódio</span>
                   </div>
                   <div class="hero-cover-row">${milestoneTiles}</div>
                 </div>`
@@ -1585,6 +1682,7 @@ export class RetroView {
               <p class="zine-caption">Clique em qualquer bloco de 5 min (A = Altay · K = Ken) para saltar direto para esse momento no áudio.</p>
             </article>
           </div>
+          ${editorSpotlightHtml}
         </div>
       </section>
 
@@ -1594,7 +1692,7 @@ export class RetroView {
           <div class="cobalt-grid">
             <article class="cobalt-card cobalt-card-peak">
               <div class="aristotle-num">${topConcept.mentions}×</div>
-              <h2 class="aristotle-title">As ${escapeHtml(topConcept.name)}</h2>
+              <h2 class="aristotle-title">${escapeHtml(topConcept.name)}</h2>
               <p class="aristotle-body">
                 Citada em ${topConcept.episodes} de ${d.episodes} episódios (${arisPct}% do acervo) — a lente central com que Altay separa causa material, formal, eficiente e final.
               </p>
@@ -1639,15 +1737,15 @@ export class RetroView {
           <div class="network-grid">
             <div class="constellation-card">
               <div class="constellation-top">
-                <span class="zine-card-kicker" style="color:var(--zine-text-ink-muted)">UNIVERSO DE ${d.episodes} EPISÓDIOS · 6 DESTAQUES (CLIQUE PARA ABRIR)</span>
-                <button type="button" class="btn-zine btn-zine-ink" style="min-height:34px;padding:0.25rem 0.75rem" data-nav-tab="grafo">EXPLORAR MAPA COMPLETO ↗</button>
+                <span class="zine-card-kicker" style="color:var(--viz-hud-muted)">UNIVERSO DE ${d.episodes} EPISÓDIOS · 6 DESTAQUES (CLIQUE PARA ABRIR)</span>
+                <button type="button" class="btn-zine btn-zine-ink" style="min-height:34px;padding:0.25rem 0.75rem" data-nav-tab="grafo">Explorar mapa completo ↗</button>
               </div>
               <div id="retroConstellationSlot">${buildConstellationSvg(this.layers, br)}</div>
             </div>
 
             <div class="forensic-stack">
               <article class="forensic-card forensic-card-bridge">
-                <p class="retro-kicker" style="color:var(--zine-bridge-ink);margin:0">TEMAS IRMÃOS SEM CITAÇÃO · ${d.bridgesCount} PARES NO ACERVO</p>
+                <p class="retro-kicker" style="color:var(--stage-bridge);margin:0">TEMAS IRMÃOS SEM CITAÇÃO · ${d.bridgesCount} PARES NO ACERVO</p>
                 ${
                   bridgeCovA && bridgeCovB
                     ? `<div class="cover-pair">
@@ -1660,7 +1758,7 @@ export class RetroView {
                 <h3 class="forensic-title">#${escapeHtml(br.nodeA)} ${escapeHtml(br.titleA)} × #${escapeHtml(br.nodeB)} ${escapeHtml(br.titleB)}</h3>
                 <p class="forensic-body">Nunca se citaram diretamente nas notas ou no áudio, mas exploram a mesma base científica e se complementam como continuação natural.</p>
                 <div>
-                  <button type="button" class="btn-zine btn-zine-bridge" data-focus-node="${escapeHtml(br.nodeA)}">VER NO MAPA →</button>
+                  <button type="button" class="btn-zine btn-zine-bridge" data-focus-node="${escapeHtml(br.nodeA)}">Ver no mapa →</button>
                 </div>
               </article>
 
@@ -1689,11 +1787,11 @@ export class RetroView {
           <h2 class="retro-h2">Pergunte em português natural. Ouça no segundo exato.</h2>
 
           <form id="retroSearchForm" class="retro-search-bar" role="search">
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="6" stroke="#524d46" stroke-width="1.8"/><path d="M13.8 13.8L18 18" stroke="#524d46" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="6" stroke="var(--zine-text-paper-muted)" stroke-width="1.8"/><path d="M13.8 13.8L18 18" stroke="var(--zine-text-paper-muted)" stroke-width="1.8" stroke-linecap="round"/></svg>
             <label for="retroSearchInput" class="sr-only">Buscar trechos e referências do Naruhodo</label>
-            <input id="retroSearchInput" type="search" value="${escapeHtml(this.searchQuery)}" placeholder="Descreva uma ideia ou pergunta..." autocomplete="off">
+            <input id="retroSearchInput" type="search" value="${escapeHtml(this.searchQuery)}" placeholder="Ex.: mudança de hábitos, sono, efeito placebo..." autocomplete="off">
             <button type="button" id="retroClearSearchBtn" class="retro-chip">✕ Limpar</button>
-            <button type="submit" class="btn-zine btn-zine-primary" style="min-height:40px">BUSCAR</button>
+            <button type="submit" class="btn-zine btn-zine-primary" style="min-height:40px">Buscar</button>
           </form>
 
           <div class="retro-filter-row">
@@ -1702,7 +1800,7 @@ export class RetroView {
               <button type="button" class="retro-chip ${this.activeFilter === "passages" ? "active" : ""}" data-rfilter="passages">Trechos de áudio</button>
               <button type="button" class="retro-chip ${this.activeFilter === "refs" ? "active" : ""}" data-rfilter="refs">Artigos &amp; livros</button>
             </div>
-            <span class="zine-card-kicker">Busca por ideia + palavra exata · Atalho ⌘K</span>
+            <span class="zine-card-kicker">Ideia + palavra exata · Atalho Ctrl/⌘+K</span>
           </div>
 
           <div id="retroSearchResultsSlot"></div>
@@ -1716,6 +1814,7 @@ export class RetroView {
     `;
 
     const trackHtml = this.track === "interviews" ? this._renderInterviewTrack() : themeTrackHtml;
+
     this.container.innerHTML = `${this._renderSeriesSwitcher()}${trackHtml}`;
 
     this._bindEvents();
@@ -1736,7 +1835,13 @@ export class RetroView {
 
     this.container.querySelectorAll("[data-nav-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const targetId = btn.dataset.navTarget;
         this.onNavigateTab?.(btn.dataset.navTab);
+        if (targetId) {
+          setTimeout(() => {
+            document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 280);
+        }
       });
     });
 
@@ -1818,6 +1923,7 @@ export class RetroView {
     const fieldMapEl = this.container.querySelector("#retroFieldMap");
     if (fieldMapEl) this._bindInterviewActions(fieldMapEl);
     this._updateFieldMapState();
+    this._updateInterviewActiveFilters();
 
     this.container.querySelectorAll("[data-bridge-concept]").forEach((btn) => {
       btn.addEventListener("click", () => this._updateBridgePanel(btn.dataset.bridgeConcept));

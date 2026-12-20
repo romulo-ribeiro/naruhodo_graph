@@ -83,8 +83,9 @@ export class TrilhasView {
 
       this.statusEl.hidden = true;
       this._renderTrilha(data);
-    } catch (err) {
-      this.statusEl.textContent = `Não foi possível montar a trilha (${err.message}).`;
+    } catch {
+      this.statusEl.textContent =
+        "Não foi possível montar a trilha agora. Tente novamente em instantes ou escolha outro tema.";
       this.statusEl.classList.add("error");
     }
   }
@@ -109,7 +110,7 @@ export class TrilhasView {
     this.resultsEl.innerHTML = `
       <div class="trilha-summary-bar">
         <div>
-          <h3>Trilha: “${escapeHtml(data.query)}”</h3>
+          <h2>Trilha: “${escapeHtml(data.query)}”</h2>
           <div class="muted-sm">${clips.length} trechos em episódios diferentes · duração estimada ${formatDurationMin(data.total_clip_duration_sec)} · ${reading.length} leituras recomendadas</div>
         </div>
         <button type="button" id="playFullTrilhaBtn" class="btn btn-primary">${ICON_PLAY} Ouvir trilha completa em sequência</button>
@@ -118,7 +119,7 @@ export class TrilhasView {
       <div class="trilha-grid">
         <div class="trilha-col">
           <div class="col-header">
-            <h2>Sequência de Áudio</h2>
+            <h3>Sequência de áudio</h3>
             <span class="count-pill">${clips.length}</span>
           </div>
           <div id="trilhaClipsList" class="cards"></div>
@@ -126,7 +127,7 @@ export class TrilhasView {
 
         <div class="trilha-col">
           <div class="col-header">
-            <h2>Lista de Leitura</h2>
+            <h3>Lista de leitura</h3>
             <span class="count-pill">${reading.length}</span>
           </div>
           <div id="trilhaReadingList" class="cards"></div>
@@ -158,11 +159,11 @@ export class TrilhasView {
       const cov = coverImgHtml(epKey, c.episode_title, "md");
       card.innerHTML = `
         <div class="ep-entry-row">
-          ${cov ? `<button type="button" class="ep-cover-btn" data-open-ep-cover="${escapeHtml(String(epKey))}" aria-label="Abrir ficha do episódio">${cov}</button>` : ""}
+          ${cov ? `<button type="button" class="ep-cover-btn" data-open-ep-cover="${escapeHtml(String(epKey))}" aria-label="Abrir episódio">${cov}</button>` : ""}
           <div class="ep-entry-body">
             <div class="entry-meta">${metaParts.join('<span class="entry-meta-sep">·</span>')}</div>
-            <h3 class="card-title">${escapeHtml(c.episode_title)}</h3>
-            <p class="excerpt">${escapeHtml(clipExcerpt(c.excerpt || "", 260))}</p>
+            <h4 class="card-title">${escapeHtml(c.episode_title)}</h4>
+            <p class="excerpt">${escapeHtml(clipExcerpt(c.excerpt || "", 240))}</p>
             <div class="card-actions"></div>
           </div>
         </div>
@@ -186,7 +187,7 @@ export class TrilhasView {
         const dBtn = document.createElement("button");
         dBtn.type = "button";
         dBtn.className = "btn btn-secondary btn-sm";
-        dBtn.textContent = "Ficha do episódio";
+        dBtn.textContent = "Abrir episódio";
         dBtn.addEventListener("click", () => this.overlays.openEpisode(c.file_id));
         actions.appendChild(dBtn);
       }

@@ -21,6 +21,7 @@ from indexer.speaker_dynamics import (
     build_speaker_dynamics,
     compute_wpm,
     extract_catchphrase_hits,
+    extract_editor_interventions,
     infer_speaker_mapping,
 )
 
@@ -261,7 +262,7 @@ def test_fallback_speaker_heuristic_and_catchphrases(tmp_path: Path) -> None:
     assert len(cp["depende"]) == 1
     assert len(cp["publico_leigo"]) == 1
     assert len(cp["em_que_sentido"]) == 1
-    assert len(cp["reginaldo_cursino"]) == 1
+    assert "reginaldo_cursino" not in cp
     assert len(cp["quem_faz_a_pauta"]) == 1
 
     # End-to-end smoke test on synthetic workspace verifying Chartable stripping & contract keys
@@ -305,3 +306,43 @@ def test_fallback_speaker_heuristic_and_catchphrases(tmp_path: Path) -> None:
     assert dynamics["summary"]["episodes_analyzed"] == 1
     assert len(dynamics["episodes"]["200"]["rhythm_strip"]) == 40
     assert dynamics["by_year"][0]["year"] == 2019
+    assert "editor_interventions" in dynamics
+    assert dynamics["catchphrases"][0]["total"] >= dynamics["catchphrases"][-1]["total"]
+
+
+def test_extract_editor_interventions_detects_reginaldo_and_filters_noise() -> None:
+    mapping = {
+        "SPEAKER_01": "Ken Fujioka",
+        "SPEAKER_02": "Altay de Souza",
+        "SPEAKER_00": "Outro",
+    }
+    ep_meta = {
+        "file_id": "354",
+        "episode_number": 354,
+        "episode_title": "Naruhodo #354 - Teste editor",
+        "pub_year": 2022,
+        "media_url": "https://cdn.simplecast.com/audio/354.mp3",
+    }
+    segments = [
+        # Sound-drop meme — MUST be ignored
+        {"start": 50.0, "end": 53.0, "speaker": "SPEAKER_00", "text": "Ai, Reginaldo, você é tão bom pra mim."},
+        # Clip/music insertion request — MUST be ignored
+        {"start": 100.0, "end": 106.0, "speaker": "SPEAKER_02", "text": "Reginaldo, coloca um trechinho dessa música por favor."},
+        {"start": 107.0, "end": 125.0, "speaker": "SPEAKER_00", "text": "Naquela noite cheia de estrelas ela passava cheia de graça e a lua iluminava o céu."},
+        # Direct host invite + short cue line — MUST detect speech starting AFTER "Fala, Reginaldo."
+        {"start": 200.0, "end": 206.0, "speaker": "SPEAKER_01", "text": "E você, Reginaldo, o que você tem a dizer sobre isso?"},
+        {"start": 206.2, "end": 207.8, "speaker": "SPEAKER_01", "text": "Fala, Reginaldo."},
+        {"start": 208.0, "end": 228.0, "speaker": "SPEAKER_00", "text": "Oi Ken, oi Altay! Comecei a editar áudio acelerado nos anos 90 com os primeiros computadores de estúdio."},
+        {"start": 229.0, "end": 235.0, "speaker": "SPEAKER_02", "text": "Grande experiência do Reginaldo com edição."},
+        # Explicit self-intro by Outro — MUST detect
+        {"start": 400.0, "end": 422.0, "speaker": "SPEAKER_00", "text": "Olá pessoal, olha o Reginaldo aqui, editor do podcast, caindo de paraquedas para agradecer a vocês."},
+        {"start": 423.0, "end": 428.0, "speaker": "SPEAKER_01", "text": "Valeu mesmo!"},
+    ]
+
+    found = extract_editor_interventions(segments, ep_meta, mapping)
+    assert len(found) == 2
+    assert found[0]["start_sec"] == 208.0
+    assert found[0]["excerpt"].startswith("Oi Ken, oi Altay!")
+    assert found[1]["start_sec"] == 400.0
+    assert "editor do podcast" in found[1]["excerpt"]
+    assert all(len(sp["excerpt"]) <= 220 for sp in found)

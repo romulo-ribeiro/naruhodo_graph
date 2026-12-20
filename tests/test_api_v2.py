@@ -394,6 +394,14 @@ def test_populated_layers_recording_graph_atlas_science_dynamics_lifelines(tmp_p
             "summary": {"episodes_analyzed": 487, "overall_altay_share": 0.78, "overall_ken_share": 0.21, "avg_wpm_altay": 162.0, "avg_wpm_ken": 145.0},
             "by_year": [{"year": 2022, "episodes": 48, "avg_duration_min": 52.0, "altay_share": 0.79, "ken_share": 0.20}],
             "catchphrases": [{"id": "ilustrissimo", "label": "Ilustríssimo ouvinte", "total": 410, "samples": [{"file_id": "363", "start_sec": 14.0, "excerpt": "Ilustríssimo ouvinte!"}]}],
+            "editor_interventions": {
+                "editor_name": "Reginaldo Cursino",
+                "role": "Editor de áudio e sonoplastia",
+                "total_speeches": 1,
+                "episodes_count": 1,
+                "total_duration_sec": 45.0,
+                "speeches": [{"file_id": "363", "episode_number": 363, "start_sec": 120.0, "end_sec": 165.0, "duration_sec": 45.0, "excerpt": "Aqui é o Reginaldo, editor do podcast."}],
+            },
             "episodes": {
                 "363": {
                     "file_id": "363",
@@ -532,6 +540,7 @@ def test_populated_layers_recording_graph_atlas_science_dynamics_lifelines(tmp_p
     assert dyn["available"] is True
     assert "episodes" not in dyn  # lightweight summary response
     assert dyn["catchphrases"][0]["samples"][0]["media_url"] == "https://cdn.simplecast.com/audio/363.mp3"
+    assert dyn["editor_interventions"]["speeches"][0]["media_url"] == "https://cdn.simplecast.com/audio/363.mp3"
 
     life = client.get("/api/lifelines").json()
     assert life["available"] is True
