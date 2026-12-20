@@ -511,10 +511,10 @@ export class StoriesModal {
           </div>
           <div class="story-col-visual">
             <div style="padding:1.05rem 1.05rem 0.95rem 1.45rem;border-radius:14px;background:var(--zine-paper-card);border:1.4px solid var(--zine-paper-border);display:flex;flex-direction:column;gap:0.6rem;position:relative">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem">
-                <div>
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;min-width:0">
+                <div style="min-width:0;flex:1">
                   <div style="font-size:0.74rem;font-weight:700;color:var(--zine-hanko);font-variant-numeric:tabular-nums">Trilha · ${escapeHtml(topic.mins)}</div>
-                  <div style="font-family:var(--font-display);font-weight:800;font-size:1.65rem;line-height:1.08;margin-top:0.2rem">${escapeHtml(topic.title)}</div>
+                  <div style="font-family:var(--font-display);font-weight:800;font-size:1.45rem;line-height:1.1;margin-top:0.2rem;overflow-wrap:break-word">${escapeHtml(topic.title)}</div>
                 </div>
                 <div class="hanko-seal hanko-sm" aria-hidden="true">
                   <span class="hanko-seal-top">10 ANOS</span>

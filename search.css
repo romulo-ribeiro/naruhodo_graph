@@ -445,8 +445,15 @@ body.has-player {
 @media (max-width: 900px) {
     .results-grid,
     .trilha-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
+}
+
+.results-col,
+.cards,
+.card {
+    min-width: 0;
+    max-width: 100%;
 }
 
 .col-header {
@@ -565,6 +572,8 @@ body.has-player {
     margin: 0 0 0.45rem;
     font-size: 0.98rem;
     font-weight: 700;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .excerpt {
@@ -572,6 +581,8 @@ body.has-player {
     color: var(--ink-2);
     font-size: 0.91rem;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .mini-excerpt {
@@ -579,6 +590,8 @@ body.has-player {
     color: var(--ink-2);
     font-size: 0.84rem;
     line-height: 1.45;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .muted-sm {
@@ -594,6 +607,7 @@ body.has-player {
     border-radius: 6px;
     font-size: 0.86rem;
     color: var(--ink-2);
+    overflow-wrap: anywhere;
     word-break: break-word;
     white-space: pre-wrap;
 }
@@ -766,6 +780,13 @@ body.has-player {
     color: var(--ink-3);
 }
 
+.drawer-section {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
 .inspector-item,
 .drawer-item {
     padding: 0.6rem 0.7rem;
@@ -773,6 +794,10 @@ body.has-player {
     border-radius: 8px;
     margin-bottom: 0.55rem;
     background: var(--zine-paper-card);
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .bridge-accent {
@@ -802,7 +827,7 @@ body.has-player {
 
 .bridge-pair-mini {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.45rem;
     margin-top: 0.45rem;
 }
