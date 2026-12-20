@@ -9,11 +9,12 @@ import json
 import os
 from pathlib import Path
 import re
+import threading
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from indexer.catalog import (
@@ -279,11 +280,29 @@ def create_app(
     public_data_dir: Path | None = None,
     ai_advisor: OpenRouterSearchAdvisor | None = None,
     security_guard: AntiScraperGuard | None = None,
+    *,
+    public_mode: bool | None = None,
+    cors_origins: list[str] | None = None,
 ) -> FastAPI:
     resolved_data_dir = Path(data_dir) if data_dir is not None else (ROOT_DIR / "data")
     resolved_public_data_dir = (
         Path(public_data_dir) if public_data_dir is not None else (ROOT_DIR / "public" / "data")
     )
+    is_public = (
+        os.environ.get("NARUHODO_PUBLIC_MODE", "0") == "1"
+        if public_mode is None
+        else bool(public_mode)
+    )
+    env_cors_raw = (os.environ.get("NARUHODO_CORS_ORIGINS") or "").strip()
+    cors_explicitly_set = cors_origins is not None or bool(env_cors_raw)
+    if cors_origins is not None:
+        resolved_cors_origins = [o.strip() for o in cors_origins if o.strip()]
+    elif env_cors_raw:
+        resolved_cors_origins = [o.strip() for o in env_cors_raw.split(",") if o.strip()]
+    elif is_public:
+        resolved_cors_origins = ["https://naruhodo-10-anos.pages.dev"]
+    else:
+        resolved_cors_origins = ["*"]
 
     if engine is not None:
         search_engine = engine
@@ -302,20 +321,25 @@ def create_app(
         title="Naruhodo Research Studio API",
         version="0.2.0",
         lifespan=lifespan,
-    )
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_methods=["GET"],
-        allow_headers=["*"],
-        allow_private_network=True,
+        docs_url=None if is_public else "/docs",
+        redoc_url=None if is_public else "/redoc",
+        openapi_url=None if is_public else "/openapi.json",
     )
 
+    public_allowed_paths = {"/api/health", "/api/search", "/api/search/ai", "/api/trilha"}
+
+    # Register HTTP middleware BEFORE CORSMiddleware so CORSMiddleware wraps it outermost
+    # and attaches CORS headers even on 404/429/403 responses.
     @app.middleware("http")
     async def add_cdn_cache_headers(request: Request, call_next):
-        response = await call_next(request)
+        path = request.url.path
+        if is_public and request.method != "OPTIONS" and path not in public_allowed_paths:
+            response = JSONResponse({"detail": "Not found"}, status_code=404)
+        else:
+            response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         if request.method == "GET" and response.status_code == 200:
-            path = request.url.path
             if path.startswith("/naruhodo_graph/static-api/") or path.startswith("/naruhodo_graph/pagefind/"):
                 response.headers.setdefault(
                     "Cache-Control",
@@ -333,9 +357,46 @@ def create_app(
                 )
         return response
 
+    if is_public:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=resolved_cors_origins,
+            allow_origin_regex=(
+                None
+                if cors_explicitly_set
+                else r"^https://([a-z0-9-]+\.)?naruhodo-10-anos\.pages\.dev$"
+            ),
+            allow_methods=["GET", "OPTIONS"],
+            allow_headers=["Accept", "Content-Type"],
+            allow_private_network=False,
+        )
+    else:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=resolved_cors_origins,
+            allow_methods=["GET"],
+            allow_headers=["*"],
+            allow_private_network=True,
+        )
+
     search_lru: OrderedDict[tuple, dict] = OrderedDict()
     trilha_lru: OrderedDict[tuple, dict] = OrderedDict()
+    atlas_q_lru: OrderedDict[str, tuple[list[str], list[int]]] = OrderedDict()
     max_lru_entries = 512
+    max_atlas_lru_entries = 256
+    max_concurrent_searches = max(1, int(os.environ.get("NARUHODO_MAX_CONCURRENT_SEARCHES", "4")))
+    search_sem = threading.BoundedSemaphore(value=max_concurrent_searches)
+
+    def _run_search(*args: Any, **kwargs: Any) -> dict:
+        if not search_sem.acquire(timeout=5.0):
+            raise HTTPException(
+                status_code=503,
+                detail="Servidor temporariamente ocupado. Tente novamente em alguns segundos.",
+            )
+        try:
+            return search_engine.search(*args, **kwargs)
+        finally:
+            search_sem.release()
 
     # Multi-window anti-scraping shield & per-IP transcript extraction budget
     guard = security_guard if security_guard is not None else AntiScraperGuard()
@@ -408,6 +469,7 @@ def create_app(
         }
         return {
             **base,
+            "db": search_engine.db_path.name,
             "db_tier": db_tier,
             "ai_search_enabled": bool(advisor.api_key),
             "layers": layers,
@@ -420,9 +482,9 @@ def create_app(
     @app.get("/api/search")
     def search(
         request: Request,
-        q: str = Query(default="", description="Portuguese search query"),
+        q: str = Query(default="", max_length=200, description="Portuguese search query"),
         mode: str = Query(default="hybrid", pattern="^(hybrid|lexical|vector)$"),
-        speaker: str | None = Query(default=None, description="Optional case-insensitive speaker substring filter"),
+        speaker: str | None = Query(default=None, max_length=80, description="Optional case-insensitive speaker substring filter"),
         limit: int = Query(default=10, ge=1, le=10),
     ) -> dict:
         if not search_engine.db_path.is_file():
@@ -445,7 +507,7 @@ def create_app(
             gated = guard.filter_and_record_passages(request, cached.get("passages") or [])
             return {**cached, "passages": gated}
 
-        result = search_engine.search(clean_q, mode=mode, limit=limit, speaker=speaker)
+        result = _run_search(clean_q, mode=mode, limit=limit, speaker=speaker)
         if result.get("passages"):
             clipped_passages = []
             for p in result["passages"]:
@@ -467,8 +529,8 @@ def create_app(
     @app.get("/api/search/ai")
     def search_ai(
         request: Request,
-        q: str = Query(default="", description="Portuguese search query for on-demand AI synthesis"),
-        speaker: str | None = Query(default=None, description="Optional speaker filter"),
+        q: str = Query(default="", max_length=200, description="Portuguese search query for on-demand AI synthesis"),
+        speaker: str | None = Query(default=None, max_length=80, description="Optional speaker filter"),
     ) -> dict:
         if not search_engine.db_path.is_file():
             raise HTTPException(status_code=503, detail="Search index not built yet.")
@@ -487,7 +549,7 @@ def create_app(
             return {**cached, "cached": True}
 
         guard.check_ai_request(request, is_cached=False)
-        res = search_engine.search(clean_q, mode="hybrid", limit=8, speaker=speaker)
+        res = _run_search(clean_q, mode="hybrid", limit=8, speaker=speaker)
         passages = res.get("passages") or []
         if not passages:
             return {
@@ -880,28 +942,43 @@ def create_app(
         }
 
     @app.get("/api/atlas")
-    def atlas(q: str = Query(default="", description="Optional query to highlight matching episodes")) -> dict:
+    def atlas(
+        request: Request,
+        q: str = Query(default="", max_length=200, description="Optional query to highlight matching episodes"),
+    ) -> dict:
         clean_q = (q or "").strip()
         atlas_doc = store.load_json("atlas_episodes.json")
         topics_doc = store.load_json("topics_over_time.json")
 
         highlighted_file_ids: list[str] = []
         highlighted_node_ids: list[int] = []
-        if clean_q and search_engine.db_path.is_file():
-            res = search_engine.search(clean_q, mode="hybrid", limit=25)
-            seen_fids: set[str] = set()
-            seen_nids: set[int] = set()
-            for hit in (res.get("passages") or []) + (res.get("references") or []):
-                ep_num = hit.get("episode_number")
-                gnode = hit.get("graph_node_id")
-                if ep_num is not None:
-                    fid = str(ep_num)
-                    if fid not in seen_fids:
-                        seen_fids.add(fid)
-                        highlighted_file_ids.append(fid)
-                if gnode is not None and int(gnode) not in seen_nids:
-                    seen_nids.add(int(gnode))
-                    highlighted_node_ids.append(int(gnode))
+        if clean_q:
+            guard.check_search_request(request)
+            if search_engine.db_path.is_file() and not is_low_signal_harvest_query(clean_q):
+                norm_aq = " ".join(clean_q.lower().split())
+                cached_aq = atlas_q_lru.get(norm_aq)
+                if cached_aq is not None:
+                    atlas_q_lru.move_to_end(norm_aq)
+                    highlighted_file_ids, highlighted_node_ids = list(cached_aq[0]), list(cached_aq[1])
+                else:
+                    res = _run_search(clean_q, mode="hybrid", limit=10)
+                    seen_fids: set[str] = set()
+                    seen_nids: set[int] = set()
+                    for hit in (res.get("passages") or []) + (res.get("references") or []):
+                        ep_num = hit.get("episode_number")
+                        gnode = hit.get("graph_node_id")
+                        if ep_num is not None:
+                            fid = str(ep_num)
+                            if fid not in seen_fids:
+                                seen_fids.add(fid)
+                                highlighted_file_ids.append(fid)
+                        if gnode is not None and int(gnode) not in seen_nids:
+                            seen_nids.add(int(gnode))
+                            highlighted_node_ids.append(int(gnode))
+                    atlas_q_lru[norm_aq] = (highlighted_file_ids, highlighted_node_ids)
+                    atlas_q_lru.move_to_end(norm_aq)
+                    while len(atlas_q_lru) > max_atlas_lru_entries:
+                        atlas_q_lru.popitem(last=False)
 
         if atlas_doc is None:
             return {
@@ -1109,7 +1186,7 @@ def create_app(
     @app.get("/api/trilha")
     def trilha(
         request: Request,
-        q: str = Query(default="", description="Topic or learning goal"),
+        q: str = Query(default="", max_length=200, description="Topic or learning goal"),
         max_clips: int = Query(default=6, ge=1, le=12),
     ) -> dict:
         clean_q = (q or "").strip()
@@ -1124,12 +1201,28 @@ def create_app(
         if not search_engine.db_path.is_file():
             raise HTTPException(status_code=503, detail="Search index not built yet.")
         guard.check_search_request(request)
+        if is_low_signal_harvest_query(clean_q):
+            return {
+                "query": clean_q,
+                "clips": [],
+                "reading_list": [],
+                "total_clip_duration_sec": 0.0,
+                "episode_count": 0,
+            }
         trilha_key = (" ".join(clean_q.lower().split()), max_clips)
         cached_trilha = _lru_get(trilha_lru, trilha_key)
         if cached_trilha is not None:
-            return cached_trilha
+            gated_clips = guard.filter_and_record_passages(request, cached_trilha.get("clips") or [])
+            return {
+                **cached_trilha,
+                "clips": gated_clips,
+                "episode_count": len(gated_clips),
+                "total_clip_duration_sec": round(
+                    sum(float(c.get("clip_duration_sec") or 0.0) for c in gated_clips), 1
+                ),
+            }
 
-        search_res = search_engine.search(clean_q, mode="hybrid", limit=18)
+        search_res = _run_search(clean_q, mode="hybrid", limit=18)
         passages = search_res.get("passages") or []
         search_refs = search_res.get("references") or []
 
@@ -1251,10 +1344,18 @@ def create_app(
             "episode_count": len(clips),
         }
         _lru_put(trilha_lru, trilha_key, payload)
-        return payload
+        gated_clips = guard.filter_and_record_passages(request, clips)
+        return {
+            **payload,
+            "clips": gated_clips,
+            "episode_count": len(gated_clips),
+            "total_clip_duration_sec": round(
+                sum(float(c.get("clip_duration_sec") or 0.0) for c in gated_clips), 1
+            ),
+        }
 
     dist_dir = ROOT_DIR / "dist"
-    if dist_dir.is_dir():
+    if not is_public and dist_dir.is_dir():
         app.mount("/naruhodo_graph", StaticFiles(directory=str(dist_dir), html=True), name="static")
 
         @app.get("/")

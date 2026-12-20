@@ -121,6 +121,7 @@ class AntiScraperGuard:
         max_passages_per_ep_day: int | None = None,
         max_unique_passages_day: int | None = None,
         block_bot_ua: bool | None = None,
+        max_tracked_ips: int | None = None,
     ) -> None:
         self.search_rpm = int(os.environ.get("NARUHODO_SEARCH_RPM", "15")) if search_rpm is None else search_rpm
         self.search_rph = int(os.environ.get("NARUHODO_SEARCH_RPH", "90")) if search_rph is None else search_rph
@@ -147,6 +148,11 @@ class AntiScraperGuard:
             if block_bot_ua is None
             else block_bot_ua
         )
+        self.max_tracked_ips = (
+            int(os.environ.get("NARUHODO_MAX_TRACKED_IPS", "50000"))
+            if max_tracked_ips is None
+            else max_tracked_ips
+        )
 
         self._search_hits: dict[str, deque[float]] = {}
         self._ai_hits: dict[str, deque[float]] = {}
@@ -159,6 +165,13 @@ class AntiScraperGuard:
     def _utc_day() -> str:
         return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
+    @staticmethod
+    def _prune_stale_buckets(buckets: dict[str, deque[float]], now: float) -> None:
+        day_cutoff = now - 86400.0
+        stale = [k for k, dq in buckets.items() if not dq or dq[-1] < day_cutoff]
+        for k in stale:
+            buckets.pop(k, None)
+
     def _rollover_day_if_needed(self) -> None:
         today = self._utc_day()
         if today != self._day_key:
@@ -166,6 +179,9 @@ class AntiScraperGuard:
             self._ip_unique_passages.clear()
             self._ip_ep_passages.clear()
             self._ai_global_uncached_today = 0
+            now = time.monotonic()
+            self._prune_stale_buckets(self._search_hits, now)
+            self._prune_stale_buckets(self._ai_hits, now)
 
     def _is_exempt(self, request: Request) -> bool:
         # Never exempt based on request-controlled values (e.g. a spoofed
@@ -193,6 +209,13 @@ class AntiScraperGuard:
         message: str,
     ) -> None:
         now = time.monotonic()
+        if ip not in buckets and self.max_tracked_ips > 0 and len(buckets) >= self.max_tracked_ips:
+            self._prune_stale_buckets(buckets, now)
+            while len(buckets) >= self.max_tracked_ips:
+                oldest_key = next(iter(buckets), None)
+                if oldest_key is None:
+                    break
+                buckets.pop(oldest_key, None)
         dq = buckets.setdefault(ip, deque())
         day_cutoff = now - 86400.0
         while dq and dq[0] < day_cutoff:
@@ -251,7 +274,8 @@ class AntiScraperGuard:
         for p in items:
             ep_key = str(p.get("episode_number") or p.get("recording_guid") or "unknown")
             ep_set = ep_map.setdefault(ep_key, set())
-            primary_sig = f"{ep_key}:{int(float(p.get('start_sec') or 0) // 20)}"
+            raw_start = p.get("start_sec") if p.get("start_sec") is not None else p.get("passage_start_sec")
+            primary_sig = f"{ep_key}:{int(float(raw_start or 0) // 20)}"
 
             # Allow already-seen primary moments, or new moments if under the per-episode & global caps
             if primary_sig not in ep_set:
