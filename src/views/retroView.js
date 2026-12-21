@@ -904,7 +904,7 @@ export class RetroView {
       <article class="forensic-card interview-origins-card">
         <div class="zine-card-head">
           <span class="retro-kicker kicker-lime" style="margin:0">DE ONDE VÊM OS CONVIDADOS</span>
-          <span class="interview-range-note">${recognized} de ${total} com instituição mapeada nas notas</span>
+          <span class="interview-range-note">${recognized} de ${total} com instituição mapeada (bios + entrevistas)</span>
         </div>
         <div class="interview-origins-grid">
           <div class="origins-block">
@@ -912,11 +912,11 @@ export class RetroView {
             <div class="origin-bars">${degreeHtml}</div>
           </div>
           <div class="origins-block">
-            <div class="origins-block-title">INSTITUIÇÕES CITADAS NAS BIOS · ${allInstitutions.length} MAPEADAS</div>
+            <div class="origins-block-title">INSTITUIÇÕES CITADAS NAS BIOS E ENTREVISTAS · ${allInstitutions.length} MAPEADAS</div>
             <div class="origin-bars origin-bars-inst">${institutionHtml}</div>
           </div>
         </div>
-        <p class="interview-map-note">Contagem por convidado distinto que menciona a formação ou instituição na função/bio oficial do feed; a instituição citada não é necessariamente o vínculo atual.${
+        <p class="interview-map-note">Contagem por convidado distinto que menciona a formação ou instituição na bio oficial do feed ou na própria entrevista (incluindo as apresentações dos 7 primeiros episódios); a instituição citada não é necessariamente o vínculo atual.${
           missingBios ? ` ${missingBios} convidados não têm bio detalhada.` : ""
         }</p>
       </article>`;

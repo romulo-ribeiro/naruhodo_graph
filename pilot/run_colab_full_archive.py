@@ -145,6 +145,7 @@ class ColabShard:
         allow_interviews: bool = False,
         poll_seconds: int = 45,
         max_vm_restarts: int = 12,
+        provision_timeout: int = 90,
     ) -> None:
         self.name = shard_name
         self.gpu = gpu
@@ -159,6 +160,7 @@ class ColabShard:
         self.allow_interviews = allow_interviews
         self.poll_seconds = poll_seconds
         self.max_vm_restarts = max_vm_restarts
+        self.provision_timeout = provision_timeout
         self.session_active = False
         self.workers = 1
         self.batch_size = 24
@@ -246,25 +248,38 @@ class ColabShard:
             time.sleep(3)
         self.session_active = False
 
-    def provision_and_setup(self, timeout_sec: int = 90) -> bool:
+    def provision_and_setup(self, timeout_sec: int | None = None) -> bool:
+        t_sec = timeout_sec if timeout_sec is not None else self.provision_timeout
         # Best-effort stale state cleanup in isolated config
         try:
             self._run(["sessions"], timeout=45)
         except Exception:
             pass
-        print(f"[{self.name}] Provisioning --gpu {self.gpu}...", flush=True)
-        try:
-            res = self._run(["new", "-s", self.name, "--gpu", self.gpu], timeout=timeout_sec)
-        except subprocess.TimeoutExpired:
-            print(f"[{self.name}] --gpu {self.gpu} timed out after {timeout_sec}s", flush=True)
-            return False
-        if res.returncode != 0:
+        candidates = [g.strip() for g in self.gpu.split(",") if g.strip()]
+        allocated_gpu: str | None = None
+        for cand in candidates:
+            if self.stop_event.is_set():
+                return False
+            print(f"[{self.name}] Provisioning --gpu {cand} (timeout {t_sec}s)...", flush=True)
+            try:
+                res = self._run(["new", "-s", self.name, "--gpu", cand], timeout=t_sec)
+            except subprocess.TimeoutExpired:
+                print(f"[{self.name}] --gpu {cand} timed out after {t_sec}s; cleaning up & trying next...", flush=True)
+                try:
+                    self._run(["stop", "-s", self.name], timeout=45)
+                except Exception:
+                    pass
+                continue
+            if res.returncode == 0:
+                allocated_gpu = cand
+                break
             msg = (res.stdout + " " + res.stderr).strip()
-            print(f"[{self.name}] --gpu {self.gpu} unavailable: {msg[:180]}", flush=True)
+            print(f"[{self.name}] --gpu {cand} unavailable: {msg[:180]}", flush=True)
+        if not allocated_gpu:
             return False
 
         self.session_active = True
-        print(f"[{self.name}] Allocated {self.gpu}! Uploading scripts & catalog...", flush=True)
+        print(f"[{self.name}] Allocated {allocated_gpu}! Uploading scripts & catalog...", flush=True)
 
         for local_f, remote_f in [
             (self.catalog_path, "/content/catalog.json"),
@@ -284,13 +299,22 @@ class ColabShard:
         vram = float(info["vram_gb"])
         self.gpu_model = str(info["gpu"])
         self.workers = 4 if vram >= 75 else (2 if vram >= 35 else 1)
-        self.batch_size = 24
-        print(f"[{self.name}] VM ready: {self.gpu_model} ({vram} GB) -> workers={self.workers}", flush=True)
+        self.batch_size = 16 if vram < 18 else 24
+        print(f"[{self.name}] VM ready: {self.gpu_model} ({vram} GB) -> workers={self.workers}, batch_size={self.batch_size}", flush=True)
 
-        print(f"[{self.name}] Installing whisperx...", flush=True)
-        r_inst = self._run(["install", "-s", self.name, "whisperx"], timeout=300)
-        if r_inst.returncode != 0:
-            raise RuntimeError(f"[{self.name}] whisperx install failed: {r_inst.stderr[:200]}")
+        print(f"[{self.name}] Installing whisperx via pip...", flush=True)
+        pip_out = self._exec(
+            "import subprocess, sys\n"
+            "r = subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'whisperx'], "
+            "capture_output=True, text=True)\n"
+            "if r.returncode != 0:\n"
+            "    raise RuntimeError((r.stderr or r.stdout)[-600:])\n"
+            "print('WHISPERX_PIP_OK')\n",
+            retries=2,
+            timeout=240,
+        )
+        if "WHISPERX_PIP_OK" not in pip_out:
+            raise RuntimeError(f"[{self.name}] whisperx pip install failed: {pip_out[:240]}")
         print(f"[{self.name}] whisperx installed!", flush=True)
         return True
 
@@ -420,7 +444,7 @@ print(f"WAVE_{wave_num}_PID={{p.pid}} count={len(wave_ids)}")
                         return
                     vm_restarts += 1
                     try:
-                        ok = self.provision_and_setup(timeout_sec=90)
+                        ok = self.provision_and_setup()
                     except Exception as exc:
                         print(f"[{self.name}] Provision/setup error: {exc}", flush=True)
                         self.stop_vm()
@@ -459,6 +483,8 @@ def main() -> int:
     parser.add_argument("--g4-wave-size", type=int, default=48)
     parser.add_argument("--l4-wave-size", type=int, default=20)
     parser.add_argument("--skip-g4", action="store_true")
+    parser.add_argument("--fallback-gpus", default="L4", help="Comma-separated GPU preference list for Step 2 shards (e.g. L4,T4,A100)")
+    parser.add_argument("--provision-timeout", type=int, default=90, help="Seconds to wait per GPU allocation attempt")
     parser.add_argument(
         "--allow-interviews",
         action="store_true",
@@ -528,7 +554,7 @@ def main() -> int:
         for idx in range(1, n_shards + 1):
             sh = ColabShard(
                 shard_name=f"naruhodo-l4-{idx}",
-                gpu="L4",
+                gpu=args.fallback_gpus,
                 config_path=Path(f"/tmp/colab-naruhodo-l4-{idx}.json"),
                 catalog_path=args.catalog,
                 script_path=args.script,
@@ -539,6 +565,7 @@ def main() -> int:
                 wave_size=args.l4_wave_size,
                 allow_interviews=args.allow_interviews,
                 poll_seconds=args.poll_seconds,
+                provision_timeout=args.provision_timeout,
             )
             shards.append(sh)
             t = threading.Thread(target=sh.run_forever_until_done, name=sh.name)

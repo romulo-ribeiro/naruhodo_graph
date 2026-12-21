@@ -7,6 +7,7 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 import json
 import sqlite3
 import time
@@ -66,6 +67,14 @@ def _write_json(path: Path, data: Any) -> int:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--skip-presets",
+        action="store_true",
+        help="Skip recomputing preset hybrid searches/trails (avoids loading e5-large when unchanged).",
+    )
+    args = parser.parse_args()
+
     t0 = time.perf_counter()
     app = create_app()
     client = TestClient(app)
@@ -205,24 +214,32 @@ def main() -> None:
     print(f"  -> {len(work_keys)} works across {len(shards)} shards ({work_bytes / 1e6:.2f} MB raw)")
 
     # Precompute preset searches (example chips & catchphrases) — ZERO API calls!
-    print("[export_static_site] Precomputing preset hybrid searches & starter trails...")
     preset_searches: dict[str, Any] = {}
-    for q in PRESET_SEARCH_QUERIES:
-        resp = client.get("/api/search", params={"q": q, "mode": "hybrid", "limit": 10})
-        if resp.status_code == 200:
-            preset_searches[normalize_query_key(q)] = resp.json()
-    sz_ps = _write_json(STATIC_API_DIR / "preset_searches.json", preset_searches)
-    total_bytes += sz_ps
-    print(f"  -> preset_searches.json ({len(preset_searches)} queries, {sz_ps / 1024:.1f} KB)")
-
     preset_trilhas: dict[str, Any] = {}
-    for topic in PRESET_TRILHA_TOPICS:
-        resp = client.get("/api/trilha", params={"q": topic, "max_clips": 6})
-        if resp.status_code == 200:
-            preset_trilhas[normalize_query_key(topic)] = resp.json()
-    sz_pt = _write_json(STATIC_API_DIR / "preset_trilhas.json", preset_trilhas)
-    total_bytes += sz_pt
-    print(f"  -> preset_trilhas.json ({len(preset_trilhas)} trails, {sz_pt / 1024:.1f} KB)")
+    ps_path = STATIC_API_DIR / "preset_searches.json"
+    pt_path = STATIC_API_DIR / "preset_trilhas.json"
+    if args.skip_presets and ps_path.is_file() and pt_path.is_file():
+        print("[export_static_site] --skip-presets set; keeping existing preset searches & trails.")
+        preset_searches = json.loads(ps_path.read_text(encoding="utf-8"))
+        preset_trilhas = json.loads(pt_path.read_text(encoding="utf-8"))
+        total_bytes += ps_path.stat().st_size + pt_path.stat().st_size
+    else:
+        print("[export_static_site] Precomputing preset hybrid searches & starter trails...")
+        for q in PRESET_SEARCH_QUERIES:
+            resp = client.get("/api/search", params={"q": q, "mode": "hybrid", "limit": 10})
+            if resp.status_code == 200:
+                preset_searches[normalize_query_key(q)] = resp.json()
+        sz_ps = _write_json(ps_path, preset_searches)
+        total_bytes += sz_ps
+        print(f"  -> preset_searches.json ({len(preset_searches)} queries, {sz_ps / 1024:.1f} KB)")
+
+        for topic in PRESET_TRILHA_TOPICS:
+            resp = client.get("/api/trilha", params={"q": topic, "max_clips": 6})
+            if resp.status_code == 200:
+                preset_trilhas[normalize_query_key(topic)] = resp.json()
+        sz_pt = _write_json(pt_path, preset_trilhas)
+        total_bytes += sz_pt
+        print(f"  -> preset_trilhas.json ({len(preset_trilhas)} trails, {sz_pt / 1024:.1f} KB)")
 
     # Copy official episode cover URLs (Simplecast CDN references — zero re-hosting)
     covers_src = ROOT_DIR / "data" / "episode_covers.json"

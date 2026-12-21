@@ -222,3 +222,108 @@ def test_api_interviews_endpoint_graceful_and_populated(tmp_path: Path):
     assert [i["file_id"] for i in body["interviews"]] == ["entrevista-01", "entrevista-04", "entrevista-10"]
     assert all(i["media_url"].startswith("https://cdn.simplecast.com/") for i in body["interviews"])
     assert client.get("/api/health").json()["layers"]["interviews"] is True
+
+
+def test_extract_bio_skips_sponsor_ads_and_maps_all_institutions():
+    from indexer.build_interviews_catalog import INSTITUTION_PATTERNS, extract_bio
+    import re
+
+    ad_feed = (
+        "<p>Introdução * "
+        "GRÁTIS: IMERSÃO DEV BACK-END DA ALURA Você já atua no mercado tech? * "
+        "LISTA VIP BLACK FRIDAY ALURA 2024 O recado da Alura esta semana é: NÃO COMPRE ALURA. * "
+        "Sabine Pompeia é bióloga, docente do Departamento de Psicobiologia da Universidade Federal de São Paulo.</p>"
+    )
+    bio = extract_bio(ad_feed, "Sabine Pompeia")
+    assert bio.startswith("Sabine Pompeia é bióloga")
+    assert "ALURA" not in bio.upper()
+
+    sample_text = (
+        "Professora da Universidade Federal de Santa Catarina (UFSC), graduação na UFMG, "
+        "mestrado na UnB, doutorado em Berkeley, pós-doc em UT Austin, colaboração com "
+        "Fiocruz e PUC-SP."
+    )
+    matched = {name for name, pat in INSTITUTION_PATTERNS if re.search(pat, sample_text, re.IGNORECASE)}
+    assert {"UFSC", "UFMG", "UnB", "UC Berkeley", "UT Austin", "Fiocruz", "PUC-SP"}.issubset(matched)
+
+
+def test_extract_institutions_from_transcript_spoken_bio_and_supplements(tmp_path: Path):
+    import re
+    from indexer.build_interviews_catalog import INSTITUTION_PATTERNS, build_from_feed_xml
+
+    def match_insts(text: str) -> set[str]:
+        return {name for name, pat in INSTITUTION_PATTERNS if re.search(pat, text, re.IGNORECASE)}
+
+    # Disambiguation and typo fixes
+    assert match_insts("graduada pela Universidade Federal do Paraná") == {"UFPR"}
+    assert "UFPA" not in match_insts("Universidade Federal do Paraná")
+    assert match_insts("especialista pela PUC do Rio Grande do Sul") == {"PUC-RS"}
+    assert "PUC-Rio" not in match_insts("PUC do Rio Grande do Sul")
+    assert "USP" in match_insts("doutorado pela Universidde de São Paulo")
+
+    # Synthetic feed with #01 (no RSS bio) and #20 (RSS bio without institution)
+    feed = """<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"
+         xmlns:content="http://purl.org/rss/1.0/modules/content/">
+      <channel>
+        <item>
+          <title>Naruhodo Entrevista #01 - Nina da Hora</title>
+          <guid>g1</guid>
+          <pubDate>Mon, 11 Sep 2023 03:00:00 +0000</pubDate>
+          <enclosure url="https://cdn.simplecast.com/audio/e1.mp3" type="audio/mpeg" />
+          <itunes:duration>60:00</itunes:duration>
+          <description><![CDATA[<p>É com a cientista da computação Nina da Hora.</p><p>Só vem!</p>]]></description>
+          <content:encoded><![CDATA[<p>PARCERIA: ALURA</p>]]></content:encoded>
+        </item>
+        <item>
+          <title>Naruhodo Entrevista #20 - Mari Kruger</title>
+          <guid>g20</guid>
+          <pubDate>Mon, 10 Jun 2024 03:00:00 +0000</pubDate>
+          <enclosure url="https://cdn.simplecast.com/audio/e20.mp3" type="audio/mpeg" />
+          <itunes:duration>60:00</itunes:duration>
+          <description><![CDATA[<p>Chegou a vez da bióloga Mari Kruger.</p><p>Só vem!</p>]]></description>
+          <content:encoded><![CDATA[<p>Mari Kruger é bióloga e criadora de conteúdo científico em vídeos curtos.</p>]]></content:encoded>
+        </item>
+      </channel>
+    </rss>""".encode("utf-8")
+
+    # Without transcripts, #01 stays bio_source="none" and #20 does not get supplements
+    payload_no_tr, _ = build_from_feed_xml(feed, transcripts_dir=tmp_path)
+    by_num_no = {r["number"]: r for r in payload_no_tr["interviews"]}
+    assert by_num_no[1]["bio_source"] == "none"
+    assert by_num_no[1]["institutions"] == []
+    assert by_num_no[20]["institutions"] == []
+
+    # With transcripts, #01 extracts spoken intro bio (without leaking text into bio)
+    # and #20 merges verified transcript supplement.
+    (tmp_path / "entrevista-01.json").write_text(
+        json.dumps(
+            {
+                "segments": [
+                    {
+                        "start": 250.0,
+                        "text": "Este é o primeiro episódio da série Naruhodo Entrevista. "
+                        "Ela é bacharel pela PUC do Rio, pesquisadora da FGV Rio e mestranda na Unicamp. "
+                        "Vamos então para o nosso papo com a Nina.",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "entrevista-20.json").write_text(
+        json.dumps({"segments": [{"start": 1212.0, "text": "Entrei na Universidade Federal do Rio Grande do Sul."}]}),
+        encoding="utf-8",
+    )
+    payload_tr, _ = build_from_feed_xml(feed, transcripts_dir=tmp_path)
+    by_num = {r["number"]: r for r in payload_tr["interviews"]}
+    assert by_num[1]["bio"] == ""
+    assert by_num[1]["bio_source"] == "transcript_intro"
+    assert {"PUC-Rio", "FGV", "UNICAMP"}.issubset(set(by_num[1]["institutions"]))
+    assert set(by_num[1]["institutions_from_transcript"]) == set(by_num[1]["institutions"])
+    assert "mestrado" in by_num[1]["degrees"]
+    assert by_num[20]["institutions"] == ["UFRGS"]
+    assert by_num[20]["institutions_from_transcript"] == ["UFRGS"]
+    assert payload_tr["summary"]["bios_missing"] == 0
+    assert payload_tr["summary"]["institutions_recognized"] == 2
+    assert payload_tr["summary"]["institutions_from_transcript_guests"] == 2

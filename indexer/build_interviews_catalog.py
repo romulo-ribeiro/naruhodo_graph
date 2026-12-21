@@ -70,27 +70,161 @@ FIELD_BY_NUMBER = {
 
 # Institution mentions in roles/bios -> canonical short label (distinct guests per label).
 INSTITUTION_PATTERNS = [
-    ("USP", r"\bUSP\b|Universidade de S[ãa]o Paulo"),
-    ("UNIFESP", r"\bUNIFESP\b|Universidade Federal de S[ãa]o Paulo"),
+    # Brazilian public & private universities / research institutes
+    ("USP", r"\b(?:FM|ECA|ICB|FFLCH|IME|EACH|FSP)?USP\b|Universida?de\s+(?:de\s+)?S[ãa]o\s+Paulo"),
+    ("UNIFESP", r"\bUNIFESP\b|Universidade Federal de S[ãa]o Paulo|Escola Paulista de Medicina"),
     ("UNESP", r"\bUNESP\b|Universidade Estadual Paulista"),
     ("UFRJ", r"\bUFRJ\b|Universidade Federal do Rio de Janeiro"),
     ("UNICAMP", r"\bUNICAMP\b|Unicamp|Universidade Estadual de Campinas"),
     ("UFMG", r"\bUFMG\b|Universidade Federal de Minas Gerais"),
     ("UFABC", r"\bUFABC\b|Universidade Federal do ABC"),
-    ("FGV", r"\bFGV\b|Funda[çc][ãa]o Getulio Vargas"),
-    ("UFSCar", r"\bUFSCar\b|Universidade Federal de S[ãa]o Carlos"),
-    ("UFPE", r"\bUFPE\b|Universidade Federal de Pernambuco"),
-    ("UFRGS", r"\bUFRGS\b|Universidade Federal do Rio Grande do Sul"),
-    ("ITA", r"\bITA\b|Instituto Tecnol[óo]gico da Aeron[áa]utica"),
-    ("UEL", r"\bUEL\b|Universidade Estadual de Londrina"),
+    ("UFES", r"\bUFES\b|Universidade Federal do Esp[íi]rito Santo"),
     ("UFSC", r"\bUFSC\b|Universidade Federal de Santa Catarina"),
-    ("UFC", r"\bUFC\b|Universidade Federal do Cear[áa]"),
-    ("UPE", r"\bUPE\b|Universidade de Pernambuco"),
+    ("UFSCar", r"\bUFSCar\b|Universidade Federal de S[ãa]o Carlos"),
     ("UnB", r"\bUnB\b|Universidade de Bras[íi]lia"),
-    ("UFPR", r"\bUFPR\b|Universidade Federal do Paran[áa]"),
+    ("UEL", r"\bUEL\b|Universidade Estadual de Londrina"),
+    ("UEM", r"\bUEM\b|Universidade Estadual de Maring[áa]"),
+    ("UFRGS", r"\bUFRGS\b|Universidade Federal do Rio Grande do Sul|Federal University of Rio Grande do Sul"),
+    ("UFC", r"\bUFC\b|Universidade Federal do Cear[áa]|Federal University of Cear[áa]"),
+    ("UECE", r"\bUECE\b|Universidade Estadual do Cear[áa]"),
+    ("UFPE", r"\bUFPE\b|Universidade Federal de Pernambuco"),
+    ("UPE", r"\bUPE\b|Universidade de Pernambuco"),
+    ("FGV", r"\bFGV\b|Funda[çc][ãa]o Get[úu]lio Vargas"),
+    ("PUC-SP", r"\bPUC[-/\s]?SP\b|Pontif[íi]cia Universidade Cat[óo]lica de S[ãa]o Paulo"),
+    ("PUC-RS", r"\bPUC[-/\s]?(?:RS\b|do\s+Rio\s+Grande\s+do\s+Sul)|Pontif[íi]cia Universidade Cat[óo]lica do Rio Grande do Sul"),
+    ("PUC-Rio", r"\bPUC[-/\s]?(?:do\s+)?Rio\b(?!\s+Grande)|Pontif[íi]cia Universidade Cat[óo]lica do Rio de Janeiro"),
+    ("PUC-MG", r"\bPUC[-/\s]?(?:Minas|MG)\b|Pontif[íi]cia Universidade Cat[óo]lica de Minas Gerais"),
+    ("PUC-Campinas", r"PUC[-/\s]?Campinas|Pontif[íi]cia Universidade Cat[óo]lica de Campinas"),
+    ("PUC-Goiás", r"PUC[-/\s]?GO\b|Pontif[íi]cia Universidade Cat[óo]lica de Goi[áa]s"),
+    ("Fiocruz", r"\bFIOCRUZ\b|Funda[çc][ãa]o Oswaldo Cruz|Instituto Oswaldo Cruz"),
+    ("INPE", r"\bINPE\b|Instituto Nacional de Pesquisas Espaciais"),
+    ("UNILAB", r"\bUNILAB\b|Universidade da Integra[çc][ãa]o Internacional da Lusofonia Afro-Brasileira"),
+    ("Mackenzie", r"\bMackenzie\b"),
+    ("EBMSP (Bahiana)", r"Escola Bahiana de Medicina e Sa[úu]de P[úu]blica"),
+    ("São Camilo", r"Centro Universit[áa]rio S[ãa]o Camilo"),
+    ("UniFMU", r"\bUniFMU\b"),
+    ("Impacta", r"Faculdade Impacta de Tecnologia"),
+    ("IFCE", r"\bIFCE\b|Cefet[e]?\s+(?:de\s+Fortaleza|do\s+Cear[áa])"),
+    ("FMJ (Jundiaí)", r"Faculdade de Medicina de Jundia[íi]"),
+    ("UFF", r"\bUFF\b|Universidade Federal Fluminense"),
+    ("UERJ", r"\bUERJ\b|Universidade do Estado do Rio de Janeiro"),
+    ("UFRRJ", r"\bUFRRJ\b|Universidade Federal Rural do Rio de Janeiro"),
+    ("UNIRIO", r"\bUNIRIO\b|Universidade Federal do Estado do Rio de Janeiro"),
+    ("UFRN", r"\bUFRN\b|Universidade Federal do Rio Grande do Norte"),
     ("UFBA", r"\bUFBA\b|Universidade Federal da Bahia"),
-    ("UFPA", r"\bUFPA\b|Universidade Federal do Par[áa]"),
+    ("UNEB", r"\bUNEB\b|Universidade do Estado da Bahia"),
+    ("UFPA", r"\bUFPA\b|Universidade Federal do Par[áa]\b"),
+    ("UFPR", r"\bUFPR\b|Universidade Federal do Paran[áa]"),
+    ("UTFPR", r"\bUTFPR\b|Universidade Tecnol[óo]gica Federal do Paran[áa]"),
+    ("UFS", r"\bUFS\b|Universidade Federal de Sergipe"),
+    ("UFT", r"\bUFT\b|Universidade Federal do Tocantins"),
+    ("UFU", r"\bUFU\b|Universidade Federal de Uberl[âa]ndia"),
+    ("UFPel", r"\bUFPEL\b|Universidade Federal de Pelotas"),
+    ("FURG", r"\bFURG\b|Universidade Federal do Rio Grande\b(?!\s+do)"),
+    ("URCA", r"\bURCA\b|Universidade Regional do Cariri"),
+    ("ITA", r"\bITA\b|Instituto Tecnol[óo]gico da Aeron[áa]utica"),
+    ("INCA", r"\bINCA\b|Instituto Nacional de C[âa]ncer"),
+    ("IFSP", r"\bIFSP\b|Instituto Federal de S[ãa]o Paulo"),
+    ("IFRJ", r"\bIFRJ\b|Instituto Federal do Rio de Janeiro"),
+    ("CEFET-RJ", r"\bCEFET(?:-RJ)?\b"),
+    ("ESPM", r"\bESPM\b|Escola Superior de Propaganda e Marketing"),
+    ("FESPSP", r"\bFESPSP\b|Escola de Sociologia e Pol[íi]tica de S[ãa]o Paulo"),
+    ("Senac", r"\bSENAC\b"),
+    ("Santa Casa SP", r"Faculdade de Ci[êe]ncias M[ée]dicas da Santa Casa de S[ãa]o Paulo"),
+    ("Cásper Líbero", r"C[áa]sper L[íi]bero"),
+    ("Anhembi Morumbi", r"Universidade Anhembi Morumbi"),
+    ("São Judas", r"Universidade S[ãa]o Judas Tadeu"),
+    ("Metodista", r"Universidade Metodista"),
+    ("Faculdade Paulista de Artes", r"Faculdade Paulista de Artes"),
+    ("UNISINOS", r"\bUNISINOS\b|Universidade do Vale dos Sinos"),
+    ("UNISUL", r"\bUNISUL\b|Universidade do Sul de Santa Catarina"),
+    ("Tuiuti", r"Universidade Tuiuti do Paran[áa]"),
+    ("Santa Úrsula", r"Universidade Santa [ÚU]rsula"),
+    ("Zumbi dos Palmares", r"Universidade Zumbi dos Palmares"),
+    # International universities & research centers cited in bios / interviews
+    ("UT Austin", r"\bUT Austin\b|Universi(?:dade|ty of) (?:do )?Texas (?:em|at) Austin"),
+    ("UTHealth Houston", r"University of Texas Health Science Center at Houston|Universidade do Texas em Houston"),
+    ("Harvard", r"\bHarvard\b"),
+    ("Oxford", r"\bOxford\b"),
+    ("UC Berkeley", r"\bBerkeley\b"),
+    ("UC Davis", r"\bUC Davis\b|Universidade da Calif[óo]rnia em Davis|University of California[,\s]+Davis"),
+    ("UPenn", r"Universidade da Pensilv[âa]nia|Pennsylvania University|University of Pennsylvania"),
+    ("U. of Michigan", r"Universi(?:dade|ty) (?:de|of) Michigan"),
+    ("UNC", r"University of North Carolina"),
+    ("Columbia", r"\bColumbia University\b"),
+    ("Cornell", r"\bCornell University\b"),
+    ("Carnegie Mellon", r"Carnegie Mellon University"),
+    ("Temple (Fox Business)", r"Fox School of Business|Temple University"),
+    ("NYU", r"\bNYU\b|New York University"),
+    ("Johns Hopkins", r"Johns Hopkins"),
+    ("SUNY Buffalo", r"State University of New York at Buffalo"),
+    ("U. of Pittsburgh", r"University of Pittsburgh"),
+    ("U. of Alabama", r"Universidade do Alabama|University of Alabama"),
+    ("U. of Nebraska", r"University of Nebraska"),
+    ("Wake Forest", r"Wake Forest University"),
+    ("Bowling Green", r"Bowling Green State University"),
+    ("San Diego State", r"San Diego State University"),
+    ("U. of North Dakota", r"Universidade de Dakota do Norte|University of North Dakota"),
+    ("Concordia (CA)", r"Concordia University"),
+    ("U. of Alberta", r"University of Alberta"),
+    ("SickKids Toronto", r"Hospital for Sick Children"),
+    ("King's College London", r"King'?s College London"),
+    ("Imperial College London", r"Imperial College"),
+    ("Queen Mary London", r"Queen Mary Universi\w+\s+of\s+London"),
+    ("U. of Manchester", r"University Of Manchester"),
+    ("U. of Birmingham", r"University of Birmingham|Universidade de Birmingham"),
+    ("Aberystwyth", r"Aberystwyth University"),
+    ("Sorbonne", r"\bSorbonne\b"),
+    ("École Polytechnique", r"[ÉE]cole Polytechnique"),
+    ("U. Paris XIII", r"Universit[ée] de Paris XIII"),
+    ("U. Grenoble Alpes", r"Universit[ée] Grenoble Alpes"),
+    ("U. de Lorraine", r"Universit[ée] de Lorraine"),
+    ("U. de Bourgogne", r"Universit[ée] de Bourgogne"),
+    ("U. Montpellier III", r"Montpellier III"),
+    ("U. Blaise Pascal", r"Universit[ée] Blaise Pascal"),
+    ("U. of Bologna", r"Universit[àa] di Bologna|Universidade de Bolonha"),
+    ("U. of Trento", r"Universit[àa] degli Studi di Trento|Universidade de Trento"),
+    ("Universität Bonn", r"Universit[äa]t Bonn|Universidade de Bonn"),
+    ("Charles University", r"Universidade Charles|Charles University"),
+    ("U. de Lisboa", r"Universidade de Lisboa"),
+    ("U. de Coimbra", r"Universidade de Coimbra"),
+    ("U. de Salamanca", r"Universidade de Salamanca"),
+    ("U. de Barcelona", r"Universidade de Barcelona"),
+    ("Instituto Catalão de Oncologia", r"Instituto Catal[ãa]o de Oncologia"),
+    ("U. de Zaragoza", r"Universidade de Zaragoza"),
+    ("U. de Navarra", r"Universidad de Navarra"),
+    ("U. de Cantábria", r"Universidad de Cant[áa]bria"),
+    ("U. of Wrocław", r"University of Wroc[łl]aw"),
+    ("U. N. de Córdoba", r"Universidad Nacional de C[óo]rdoba"),
+    ("U. of Tsukuba", r"Universidade de Tsukuba"),
+    ("Shizuoka U.", r"Shizuoka University"),
+    ("Kyoto U. of Foreign Studies", r"Universidade de Estudos Estrangeiros de Kyoto"),
 ]
+
+SPOKEN_BIO_START_RE = re.compile(
+    r"(?:s[ée]rie Naruhodo Entrevista|primeiro epis[óo]dio da s[ée]rie|Ilustr[íi]ssim[oa]s?\s+ouvinte)",
+    re.IGNORECASE,
+)
+SPOKEN_BIO_END_RE = re.compile(
+    r"(?:Vamos\s+ent[ãa]o\s+para\s+(?:a\s+conversa|o\s+nosso\s+papo)|muito\s+obrigad[oa]\s+por\s+(?:ter\s+)?topa|d[áa]\s+um\s+salve|deixa\s+aqui\s+o\s+seu\s+primeiro\s+salve|Bem[- ]vind[oa]\s+ao\s+Naruhodo)",
+    re.IGNORECASE,
+)
+
+# Timestamp-verified personal academic affiliations stated explicitly during the
+# interview body that were absent from the guest's RSS or spoken intro bio.
+TRANSCRIPT_INSTITUTION_SUPPLEMENTS: dict[int, list[str]] = {
+    7: ["UC Davis"],  # Fulbright research fellowship at UC Davis (t=4721s)
+    15: ["Senac"],  # docente na pós-graduação do Senac Lapa (t=6619s)
+    17: ["PUC-MG"],  # docente na PUC Minas (t=3681s)
+    20: ["UFRGS"],  # graduação em Ciências Biológicas e mestrado em Ecologia na UFRGS (t=1212s, t=2902s)
+    23: ["USP", "U. of Birmingham"],  # mestrado/pós-doc na USP (t=3283s/4602s); sanduíche em Birmingham (t=4160s)
+    24: ["UNESP"],  # graduação em Biologia na UNESP Rio Claro (t=1284s)
+    25: ["USP"],  # doutorado na USP (t=50s)
+    30: ["USP", "UNICAMP"],  # mestrado no NEC-USP (t=1733s); especialização na UNICAMP (t=3983s)
+    64: ["Mackenzie"],  # graduação no Mackenzie (t=909s)
+    77: ["FMJ (Jundiaí)", "UNICAMP"],  # graduação em Medicina em Jundiaí (t=1798s); residência na UNICAMP (t=1792s)
+    82: ["IFCE"],  # ensino técnico no CEFET de Fortaleza / atual IFCE (t=1727s, t=2052s)
+}
 
 # Degree/role signals in roles/bios (not mutually exclusive; 7 bios lack detail).
 DEGREE_PATTERNS = [
@@ -101,9 +235,10 @@ DEGREE_PATTERNS = [
     ("posdoc", "Pós-doutorado", r"p[óo]s[\s-]?doutor"),
 ]
 STOP_CHUNK_RE = re.compile(
-    r"^(?:APOIO|APOIE|PARCERIA|PATROC[ÍI]NIO|REFER[ÊE]NCIAS|OUÇA|>>|>|Só vem)",
+    r"^(?:APOIO|APOIE|PARCERIA|PATROC[ÍI]NIO|REFER[ÊE]NCIAS|OUÇA|>>|>|Só vem|GR[ÁA]TIS:|LISTA VIP|PROMO|DESCONTO|BLACK FRIDAY)",
     re.IGNORECASE,
 )
+SPONSOR_CHUNK_RE = re.compile(r"\b(?:ALURA|ORELO|PICPAY)\b", re.IGNORECASE)
 
 
 def direct_media_url(url: str) -> str:
@@ -195,10 +330,15 @@ def extract_role(intro: str, guest: str, number: int) -> str:
 
 
 def extract_bio(content_html: str | None, guest: str) -> str:
+    first_name = (guest or "").strip().split()[0] if (guest or "").strip() else ""
     for chunk in split_chunks(content_html):
         if len(chunk) < 40:
             continue
         if STOP_CHUNK_RE.match(chunk):
+            continue
+        if SPONSOR_CHUNK_RE.search(chunk) and (
+            not first_name or first_name.casefold() not in chunk.casefold()
+        ):
             continue
         if "Naruhodo! é o podcast" in chunk:
             continue
@@ -225,6 +365,40 @@ def parse_pub_date(raw: str | None) -> tuple[str, str]:
         return dt.date().isoformat(), raw
     except Exception:
         return "", raw
+
+
+def _load_transcript_segments(transcript_path: Path | None) -> list[dict]:
+    if transcript_path is None or not transcript_path.is_file():
+        return []
+    try:
+        payload = json.loads(transcript_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    segments = payload.get("segments")
+    return segments if isinstance(segments, list) else []
+
+
+def extract_spoken_bio_from_transcript(transcript_path: Path) -> str:
+    """Extract the host-read guest bio from the intro window (120s-750s) of a transcript."""
+    segments = _load_transcript_segments(transcript_path)
+    if not segments:
+        return ""
+    window = [
+        str(seg.get("text") or "").strip()
+        for seg in segments
+        if 120 <= float(seg.get("start") or 0) <= 750
+    ]
+    full = " ".join(part for part in window if part).strip()
+    if not full:
+        return ""
+    start_m = SPOKEN_BIO_START_RE.search(full)
+    if not start_m:
+        return ""
+    full = full[start_m.start() :]
+    end_m = SPOKEN_BIO_END_RE.search(full)
+    if end_m:
+        full = full[: end_m.start()]
+    return full.strip()
 
 
 def build_from_feed_xml(xml_bytes: bytes, transcripts_dir: Path | None = None) -> tuple[dict, list[dict]]:
@@ -266,15 +440,31 @@ def build_from_feed_xml(xml_bytes: bytes, transcripts_dir: Path | None = None) -
         role = extract_role(intro, guest, number)
         bio = extract_bio(content_html, guest)
         field = FIELD_BY_NUMBER.get(number, "outros")
-        bio_text = f"{role} {bio}"
-        institutions = [
-            name for name, pattern in INSTITUTION_PATTERNS if re.search(pattern, bio_text, re.IGNORECASE)
-        ]
-        degrees = [
-            key for key, _label, pattern in DEGREE_PATTERNS if re.search(pattern, bio_text, re.IGNORECASE)
-        ]
         transcript_path = (transcripts_dir / f"{file_id}.json") if transcripts_dir else None
         has_transcript = bool(transcript_path and transcript_path.is_file())
+        transcript_segments = _load_transcript_segments(transcript_path) if has_transcript else []
+        spoken_bio = (
+            extract_spoken_bio_from_transcript(transcript_path)
+            if (not bio and transcript_path and has_transcript)
+            else ""
+        )
+        bio_source = "rss" if bio else ("transcript_intro" if spoken_bio else "none")
+        rss_bio_text = f"{role} {bio}"
+        rss_institutions = [
+            name for name, pattern in INSTITUTION_PATTERNS if re.search(pattern, rss_bio_text, re.IGNORECASE)
+        ]
+        analysis_text = f"{role} {bio} {spoken_bio}".strip()
+        institutions = [
+            name for name, pattern in INSTITUTION_PATTERNS if re.search(pattern, analysis_text, re.IGNORECASE)
+        ]
+        if transcript_segments:
+            for extra_inst in TRANSCRIPT_INSTITUTION_SUPPLEMENTS.get(number, []):
+                if extra_inst not in institutions:
+                    institutions.append(extra_inst)
+        institutions_from_transcript = [inst for inst in institutions if inst not in rss_institutions]
+        degrees = [
+            key for key, _label, pattern in DEGREE_PATTERNS if re.search(pattern, analysis_text, re.IGNORECASE)
+        ]
 
         interviews.append(
             {
@@ -287,8 +477,10 @@ def build_from_feed_xml(xml_bytes: bytes, transcripts_dir: Path | None = None) -
                 "field": field,
                 "field_label": FIELD_LABELS.get(field, FIELD_LABELS["outros"]),
                 "institutions": institutions,
+                "institutions_from_transcript": institutions_from_transcript,
                 "degrees": degrees,
                 "bio": bio,
+                "bio_source": bio_source,
                 "intro": intro,
                 "pub_date": pub_iso,
                 "pub_date_raw": pub_raw,
@@ -341,10 +533,8 @@ def build_from_feed_xml(xml_bytes: bytes, transcripts_dir: Path | None = None) -
         for name in row.get("institutions") or []:
             institution_counts[name] = institution_counts.get(name, 0) + 1
     degrees_out = []
-    for key, label, pattern in DEGREE_PATTERNS:
-        count = sum(
-            1 for row in interviews if re.search(pattern, f"{row.get('role', '')} {row.get('bio', '')}", re.IGNORECASE)
-        )
+    for key, label, _pattern in DEGREE_PATTERNS:
+        count = sum(1 for row in interviews if key in (row.get("degrees") or []))
         if count:
             degrees_out.append({"key": key, "label": label, "count": count})
     summary = {
@@ -379,7 +569,8 @@ def build_from_feed_xml(xml_bytes: bytes, transcripts_dir: Path | None = None) -
             for name, count in sorted(institution_counts.items(), key=lambda item: (-item[1], item[0]))
         ],
         "institutions_recognized": sum(1 for row in interviews if row.get("institutions")),
-        "bios_missing": sum(1 for row in interviews if not row.get("bio")),
+        "institutions_from_transcript_guests": sum(1 for row in interviews if row.get("institutions_from_transcript")),
+        "bios_missing": sum(1 for row in interviews if row.get("bio_source") == "none"),
         "transcribed": transcribed,
         "transcription_status": "complete" if total and transcribed == total else ("partial" if transcribed else "pending"),
     }
