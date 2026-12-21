@@ -4241,15 +4241,21 @@ body {
     height: 7px;
 }
 
-/* De onde vêm os convidados · institutions & degrees */
+/* De onde vêm os convidados · degrees & equal-exposure institutions mural */
 .interview-origins-card {
     margin-bottom: 1.35rem;
 }
 
-.interview-origins-grid {
+.origins-degree-section {
+    padding-bottom: 1.15rem;
+    margin-bottom: 1.15rem;
+    border-bottom: 1px solid var(--interview-border);
+}
+
+.origin-degree-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.6rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.75rem 1.1rem;
 }
 
 .origins-block-title {
@@ -4267,10 +4273,300 @@ body {
     gap: 0.55rem;
 }
 
-.origin-bars-inst {
+.inst-mural-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem 1rem;
+    margin-bottom: 0.85rem;
+}
+
+.inst-mural-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.inst-mode-switch {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--interview-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--interview-card);
+}
+
+.inst-mode-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--interview-text-muted);
+    font-family: var(--font-body);
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 0.42rem 0.72rem;
+    min-height: 36px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.inst-mode-btn + .inst-mode-btn {
+    border-left: 1px solid var(--interview-border);
+}
+
+.inst-mode-btn:hover {
+    color: var(--interview-text);
+    background: var(--interview-card-muted);
+}
+
+.inst-mode-btn.active,
+.inst-mode-btn[aria-pressed="true"] {
+    background: var(--interview-tag-bg);
+    color: var(--interview-tag-text);
+}
+
+.inst-mode-btn:focus-visible {
+    outline: 2px solid var(--hanko);
+    outline-offset: -2px;
+}
+
+.inst-filter-input {
+    min-height: 36px;
+    width: 205px;
+    max-width: 100%;
+    border: 1px solid var(--interview-border);
+    background: var(--interview-card);
+    color: var(--interview-text);
+    border-radius: 8px;
+    padding: 0.35rem 0.65rem;
+    font-family: var(--font-body);
+    font-size: 0.78rem;
+}
+
+.inst-filter-input::placeholder {
+    color: var(--interview-text-muted);
+}
+
+.inst-filter-input:focus-visible {
+    outline: 2px solid var(--hanko);
+    outline-offset: 1px;
+    border-color: var(--hanko);
+}
+
+.inst-region-group + .inst-region-group {
+    margin-top: 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--interview-border);
+}
+
+.inst-region-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.inst-region-title {
+    font-family: var(--font-body);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--interview-text);
+}
+
+.inst-region-count {
+    font-family: var(--font-body);
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--interview-text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.inst-seal-wall {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.42rem;
+}
+
+.inst-seal {
+    appearance: none;
+    border: 1px solid var(--interview-border);
+    background: var(--interview-card-muted);
+    color: var(--interview-text);
+    border-radius: 7px;
+    padding: 0.38rem 0.68rem;
+    min-height: 34px;
+    font-family: var(--font-body);
+    font-size: 0.76rem;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    text-align: left;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.inst-seal:hover {
+    border-color: var(--interview-tag-border);
+    background: var(--interview-tag-bg);
+}
+
+.inst-seal.active,
+.inst-seal[aria-pressed="true"] {
+    border-color: var(--hanko);
+    background: var(--interview-tag-bg);
+    color: var(--interview-text);
+    font-weight: 700;
+}
+
+.inst-seal:focus-visible {
+    outline: 2px solid var(--hanko);
+    outline-offset: 2px;
+}
+
+.inst-detail-tray {
+    border: 1px solid var(--interview-tag-border);
+    background: var(--interview-card-muted);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.inst-detail-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.85rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--interview-border);
+}
+
+.inst-detail-title-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.65rem;
+    min-width: 0;
+}
+
+.inst-detail-name {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--interview-text);
+    overflow-wrap: anywhere;
+}
+
+.inst-detail-badge {
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--interview-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.inst-detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.inst-action-btn {
+    padding: 0.34rem 0.65rem;
+    min-height: 32px;
+    font-size: 0.72rem;
+}
+
+.inst-close-btn {
+    appearance: none;
+    border: 1px solid var(--interview-border);
+    background: var(--interview-card);
+    color: var(--interview-text);
+    border-radius: 7px;
+    padding: 0.32rem 0.6rem;
+    min-height: 32px;
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.inst-close-btn:hover {
+    border-color: var(--hanko);
+}
+
+.inst-close-btn:focus-visible {
+    outline: 2px solid var(--hanko);
+    outline-offset: 2px;
+}
+
+.inst-detail-guests {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem 0.9rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem 0.85rem;
+}
+
+.inst-guest-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--interview-border);
+    border-radius: 8px;
+    background: var(--interview-card);
+    min-width: 0;
+}
+
+.inst-guest-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.14rem;
+    min-width: 0;
+}
+
+.inst-guest-name {
+    font-family: var(--font-body);
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--interview-text);
+    overflow-wrap: anywhere;
+}
+
+.inst-guest-role {
+    font-family: var(--font-body);
+    font-size: 0.7rem;
+    line-height: 1.3;
+    color: var(--interview-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.inst-guest-play {
+    flex-shrink: 0;
+    padding: 0.32rem 0.62rem;
+    min-height: 32px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
+
+.inst-detail-more {
+    margin-top: 0.7rem;
+}
+
+.inst-empty {
+    margin: 0.25rem 0;
+    font-size: 0.8rem;
+    color: var(--interview-text-muted);
 }
 
 .origin-row-head {
@@ -4878,12 +5174,11 @@ body {
     .cobalt-grid,
     .network-grid,
     .interview-overview,
-    .interview-origins-grid,
     .retro-result-grid,
     .bridge-columns {
         grid-template-columns: minmax(0, 1fr);
     }
-    .origin-bars-inst {
+    .origin-degree-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .archival-ledger {
@@ -4938,7 +5233,17 @@ body {
     .field-map-svg { min-width: 720px; max-height: none; }
     .bridge-map-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .bridge-map-svg { min-width: 760px; max-height: none; }
-    .origin-bars-inst { grid-template-columns: minmax(0, 1fr); }
+    .origin-degree-grid,
+    .inst-detail-guests {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .inst-mural-controls {
+        width: 100%;
+    }
+    .inst-filter-input {
+        width: 100%;
+        flex: 1 1 100%;
+    }
     .series-switcher { padding: 0.65rem 0.85rem; }
     .series-switcher-inner { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
     .series-switch-tab { padding: 0.65rem 0.8rem; }

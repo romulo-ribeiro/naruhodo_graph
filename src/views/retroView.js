@@ -1,8 +1,10 @@
 import { coverImgHtml, getCoverUrl, getShowCoverUrl, onCoversReady } from "../covers.js";
 import {
   DEFAULT_INTERVIEW_SUMMARY,
+  INSTITUTION_REGIONS,
   INTERVIEW_FIELD_ORDER,
   INTERVIEW_FIELDS,
+  getInstitutionRegion,
   loadInterviewBridges,
   loadInterviews,
 } from "../interviews.js";
@@ -142,6 +144,10 @@ export class RetroView {
     this.bridgeConcept = null;
     this.interviewYear = "all";
     this.interviewField = "all";
+    this.interviewInstitution = "all";
+    this.institutionMode = "region";
+    this.institutionQuery = "";
+    this.selectedInstitution = null;
     this.interviewShowAll = false;
     this.track = (window.location.hash || "").startsWith("#retro-entrevistas") ? "interviews" : "theme";
     this._onHashChange = () => {
@@ -568,18 +574,23 @@ export class RetroView {
       if (this.interviewField !== "all" && (it.field || "outros") !== this.interviewField) {
         return false;
       }
+      if (
+        this.interviewInstitution !== "all" &&
+        !(Array.isArray(it.institutions) && it.institutions.includes(this.interviewInstitution))
+      ) {
+        return false;
+      }
       return true;
     });
   }
 
   _interviewCountText(visibleCount, filteredCount) {
     const field = INTERVIEW_FIELDS[this.interviewField];
-    let scope = "convidados";
-    if (this.interviewField !== "all") {
-      scope = `${field?.short || this.interviewField}${this.interviewYear === "all" ? "" : ` · ${this.interviewYear}`}`;
-    } else if (this.interviewYear !== "all") {
-      scope = `em ${this.interviewYear}`;
-    }
+    const parts = [];
+    if (this.interviewField !== "all") parts.push(field?.short || this.interviewField);
+    if (this.interviewInstitution !== "all") parts.push(this.interviewInstitution);
+    if (this.interviewYear !== "all") parts.push(String(this.interviewYear));
+    const scope = parts.length ? parts.join(" · ") : "convidados";
     return `Mostrando ${visibleCount} de ${filteredCount} ${scope} · mais recentes primeiro`;
   }
 
@@ -635,7 +646,10 @@ export class RetroView {
     const slot = this.container?.querySelector("#retroInterviewGrid");
     if (!slot) return;
     const filtered = this._getFilteredInterviews();
-    const noFilters = this.interviewYear === "all" && this.interviewField === "all";
+    const noFilters =
+      this.interviewYear === "all" &&
+      this.interviewField === "all" &&
+      this.interviewInstitution === "all";
     const limit = noFilters && !this.interviewShowAll ? 12 : null;
     const visible = limit ? filtered.slice(0, limit) : filtered;
     slot.innerHTML = visible.length
@@ -662,6 +676,9 @@ export class RetroView {
       const label = INTERVIEW_FIELDS[this.interviewField]?.short || this.interviewField;
       pills.push(`<button type="button" class="retro-chip active" data-clear-interview-field aria-label="Remover filtro de área ${escapeHtml(label)}">Área: ${escapeHtml(label)} ×</button>`);
     }
+    if (this.interviewInstitution !== "all") {
+      pills.push(`<button type="button" class="retro-chip active" data-clear-interview-inst aria-label="Remover filtro de instituição ${escapeHtml(this.interviewInstitution)}">Instituição: ${escapeHtml(this.interviewInstitution)} ×</button>`);
+    }
     if (this.interviewYear !== "all") {
       pills.push(`<button type="button" class="retro-chip active" data-clear-interview-year aria-label="Remover filtro de ano ${escapeHtml(String(this.interviewYear))}">Ano: ${escapeHtml(String(this.interviewYear))} ×</button>`);
     }
@@ -680,6 +697,10 @@ export class RetroView {
       this._updateFieldMapState();
       this._updateInterviewGrid();
     });
+    bar.querySelector("[data-clear-interview-inst]")?.addEventListener("click", () => {
+      this.interviewInstitution = "all";
+      this._updateInterviewGrid();
+    });
     bar.querySelector("[data-clear-interview-year]")?.addEventListener("click", () => {
       this.interviewYear = "all";
       this.container?.querySelectorAll("[data-interview-year]").forEach((b) => {
@@ -692,6 +713,7 @@ export class RetroView {
     });
     bar.querySelector("[data-clear-all-interview-filters]")?.addEventListener("click", () => {
       this.interviewField = "all";
+      this.interviewInstitution = "all";
       this.interviewYear = "all";
       this.container?.querySelectorAll("[data-interview-year]").forEach((b) => {
         const active = b.dataset.interviewYear === "all";
@@ -835,22 +857,199 @@ export class RetroView {
       </article>`;
   }
 
+  _normalizeText(value) {
+    return String(value || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  }
+
+  _getAllInstitutions() {
+    const summary = this.interviewData?.summary || DEFAULT_INTERVIEW_SUMMARY;
+    return Array.isArray(summary.by_institution)
+      ? summary.by_institution
+      : DEFAULT_INTERVIEW_SUMMARY.by_institution || [];
+  }
+
+  _getGuestsByInstitution(name) {
+    if (!name) return [];
+    return this._getInterviews()
+      .filter((it) => Array.isArray(it.institutions) && it.institutions.includes(name))
+      .sort((a, b) => Number(b.number || 0) - Number(a.number || 0));
+  }
+
+  _renderInstitutionsMuralHtml(allInstitutions) {
+    const q = this._normalizeText(this.institutionQuery);
+    const filtered = (allInstitutions || [])
+      .filter((item) => !q || this._normalizeText(item.name).includes(q))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name), "pt-BR"));
+
+    if (!filtered.length) {
+      return `<p class="inst-empty">Nenhuma instituição encontrada para “${escapeHtml(this.institutionQuery.trim())}”.</p>`;
+    }
+
+    const renderSeal = (item) => {
+      const active = this.selectedInstitution === item.name;
+      return `<button type="button" class="inst-seal${active ? " active" : ""}" data-inst-seal="${escapeHtml(item.name)}" aria-pressed="${active}">${escapeHtml(item.name)}</button>`;
+    };
+
+    if (this.institutionMode === "alpha") {
+      return `<div class="inst-seal-wall" role="list" aria-label="Instituições em ordem alfabética">${filtered.map(renderSeal).join("")}</div>`;
+    }
+
+    const byRegion = new Map(INSTITUTION_REGIONS.map((r) => [r.key, []]));
+    for (const item of filtered) {
+      const key = getInstitutionRegion(item.name);
+      if (!byRegion.has(key)) byRegion.set(key, []);
+      byRegion.get(key).push(item);
+    }
+
+    return INSTITUTION_REGIONS.map((region) => {
+      const items = byRegion.get(region.key) || [];
+      if (!items.length) return "";
+      const countLabel = items.length === 1 ? "1 instituição" : `${items.length} instituições`;
+      return `
+        <section class="inst-region-group" aria-label="${escapeHtml(region.label)}">
+          <div class="inst-region-head">
+            <span class="inst-region-title">${escapeHtml(region.label)}</span>
+            <span class="inst-region-count">${countLabel}</span>
+          </div>
+          <div class="inst-seal-wall">${items.map(renderSeal).join("")}</div>
+        </section>`;
+    }).join("");
+  }
+
+  _renderInstitutionDetailHtml() {
+    const name = this.selectedInstitution;
+    if (!name) return "";
+    const regionKey = getInstitutionRegion(name);
+    const regionLabel = INSTITUTION_REGIONS.find((r) => r.key === regionKey)?.label || "Exterior";
+    const guests = this._getGuestsByInstitution(name);
+    const summaryItem = this._getAllInstitutions().find((i) => i.name === name);
+    const guestCount = guests.length || Number(summaryItem?.count || 0);
+    const guestCountText = guestCount === 1 ? "1 convidado" : `${guestCount} convidados`;
+    const preview = guests.slice(0, 8);
+    const guestsHtml = preview.length
+      ? preview
+          .map((it) => {
+            const num = String(it.number ?? "").padStart(2, "0");
+            const roleText = compactEpisodeTitle(it.role || "", 82);
+            return `
+              <div class="inst-guest-row">
+                <div class="inst-guest-meta">
+                  <span class="inst-guest-name">#${num} · ${escapeHtml(it.guest || "Convidado")}</span>
+                  ${roleText ? `<span class="inst-guest-role">${escapeHtml(roleText)}</span>` : ""}
+                </div>
+                <button type="button" class="btn-zine btn-zine-primary inst-guest-play" data-interview-play="${escapeHtml(it.file_id)}" aria-label="Ouvir Naruhodo Entrevista #${num} — ${escapeHtml(it.guest || "Convidado")}">${ICON_PLAY} Ouvir</button>
+              </div>`;
+          })
+          .join("")
+      : `<p class="inst-empty">Carregando lista de convidados…</p>`;
+    const moreBtn =
+      guests.length > 8
+        ? `<div class="inst-detail-more"><button type="button" class="btn-zine btn-zine-lime-ghost inst-action-btn" data-inst-filter-grid>Ver todos os ${guests.length} convidados na grade ↓</button></div>`
+        : "";
+    return `
+      <div class="inst-detail-head">
+        <div class="inst-detail-title-wrap">
+          <h4 class="inst-detail-name">${escapeHtml(name)}</h4>
+          <span class="inst-detail-badge">${escapeHtml(regionLabel)} · ${guestCountText}</span>
+        </div>
+        <div class="inst-detail-actions">
+          <button type="button" class="btn-zine btn-zine-lime-ghost inst-action-btn" data-inst-filter-grid>Filtrar na grade ↓</button>
+          <button type="button" class="inst-close-btn" data-inst-close aria-label="Fechar detalhes de ${escapeHtml(name)}">Fechar ×</button>
+        </div>
+      </div>
+      <div class="inst-detail-guests">${guestsHtml}</div>
+      ${moreBtn}`;
+  }
+
+  _updateInstitutionsMural() {
+    const mural = this.container?.querySelector("#retroInstMural");
+    if (!mural) return;
+    mural.innerHTML = this._renderInstitutionsMuralHtml(this._getAllInstitutions());
+    this._bindInstitutionSeals(mural);
+  }
+
+  _updateInstitutionDetail() {
+    const tray = this.container?.querySelector("#retroInstDetail");
+    if (!tray) return;
+    const html = this._renderInstitutionDetailHtml();
+    tray.innerHTML = html;
+    tray.hidden = !html;
+    if (!html) return;
+    this._bindInterviewActions(tray);
+    tray.querySelector("[data-inst-close]")?.addEventListener("click", () => {
+      this.selectedInstitution = null;
+      this._updateInstitutionDetail();
+      this._syncInstitutionSealStates();
+    });
+    tray.querySelectorAll("[data-inst-filter-grid]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!this.selectedInstitution) return;
+        this.interviewInstitution = this.selectedInstitution;
+        this._updateInterviewGrid();
+        this.container?.querySelector("#retroInterviewGrid")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+  }
+
+  _syncInstitutionSealStates() {
+    this.container?.querySelectorAll("[data-inst-seal]").forEach((btn) => {
+      const active = btn.dataset.instSeal === this.selectedInstitution;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  _bindInstitutionSeals(scope) {
+    scope.querySelectorAll("[data-inst-seal]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const name = btn.dataset.instSeal;
+        this.selectedInstitution = this.selectedInstitution === name ? null : name;
+        this._syncInstitutionSealStates();
+        this._updateInstitutionDetail();
+      });
+    });
+  }
+
+  _bindInstitutionControls() {
+    this.container?.querySelectorAll("[data-inst-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.dataset.instMode === "alpha" ? "alpha" : "region";
+        if (this.institutionMode === mode) return;
+        this.institutionMode = mode;
+        this.container?.querySelectorAll("[data-inst-mode]").forEach((b) => {
+          const active = b.dataset.instMode === mode;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-pressed", String(active));
+        });
+        this._updateInstitutionsMural();
+      });
+    });
+    const input = this.container?.querySelector("#retroInstFilterInput");
+    input?.addEventListener("input", (e) => {
+      this.institutionQuery = e.target.value || "";
+      this._updateInstitutionsMural();
+    });
+    const mural = this.container?.querySelector("#retroInstMural");
+    if (mural) this._bindInstitutionSeals(mural);
+    if (this.selectedInstitution) this._updateInstitutionDetail();
+  }
+
   _renderOriginsPanel() {
     const summary = this.interviewData?.summary || DEFAULT_INTERVIEW_SUMMARY;
     const byDegree = Array.isArray(summary.by_degree)
       ? summary.by_degree
       : DEFAULT_INTERVIEW_SUMMARY.by_degree || [];
-    const byInstitution = Array.isArray(summary.by_institution)
-      ? summary.by_institution
-      : DEFAULT_INTERVIEW_SUMMARY.by_institution || [];
-    if (!byDegree.length && !byInstitution.length) return "";
+    const allInstitutions = this._getAllInstitutions();
+    if (!byDegree.length && !allInstitutions.length) return "";
 
     const total = Number(summary.total ?? 83);
     const missingBios = Number(summary.bios_missing ?? 0);
     const recognized = Number(summary.institutions_recognized ?? 0);
     const maxDegree = Math.max(1, ...byDegree.map((d) => Number(d.count || 0)));
-    const allInstitutions = byInstitution;
-    const maxInstitution = Math.max(1, ...allInstitutions.map((i) => Number(i.count || 0)));
     const dark = isDarkTheme();
     const degreeColors = dark
       ? {
@@ -867,7 +1066,6 @@ export class RetroView {
           comunicacao: "#7e22ce",
           posdoc: "#b45309",
         };
-    const instBarColor = dark ? "#60a5fa" : "#1d4ed8";
 
     const degreeHtml = byDegree
       .map((d) => {
@@ -885,20 +1083,7 @@ export class RetroView {
       })
       .join("");
 
-    const institutionHtml = allInstitutions
-      .map((item) => {
-        const count = Number(item.count || 0);
-        const width = Math.round((count / maxInstitution) * 100);
-        return `
-          <div class="origin-row origin-row-compact">
-            <div class="origin-row-head">
-              <span class="origin-label origin-inst">${escapeHtml(item.name)}</span>
-              <span class="origin-value">${count}</span>
-            </div>
-            <div class="origin-track"><div class="origin-fill" style="width:${width}%;background:${instBarColor}"></div></div>
-          </div>`;
-      })
-      .join("");
+    const detailHtml = this._renderInstitutionDetailHtml();
 
     return `
       <article class="forensic-card interview-origins-card">
@@ -906,17 +1091,25 @@ export class RetroView {
           <span class="retro-kicker kicker-lime" style="margin:0">DE ONDE VÊM OS CONVIDADOS</span>
           <span class="interview-range-note">${recognized} de ${total} com instituição mapeada (bios + entrevistas)</span>
         </div>
-        <div class="interview-origins-grid">
-          <div class="origins-block">
-            <div class="origins-block-title">FORMAÇÃO &amp; ATUAÇÃO · CATEGORIAS NÃO EXCLUSIVAS</div>
-            <div class="origin-bars">${degreeHtml}</div>
-          </div>
-          <div class="origins-block">
-            <div class="origins-block-title">INSTITUIÇÕES CITADAS NAS BIOS E ENTREVISTAS · ${allInstitutions.length} MAPEADAS</div>
-            <div class="origin-bars origin-bars-inst">${institutionHtml}</div>
-          </div>
+        <div class="origins-degree-section">
+          <div class="origins-block-title">FORMAÇÃO &amp; ATUAÇÃO · CATEGORIAS NÃO EXCLUSIVAS</div>
+          <div class="origin-degree-grid">${degreeHtml}</div>
         </div>
-        <p class="interview-map-note">Contagem por convidado distinto que menciona a formação ou instituição na bio oficial do feed ou na própria entrevista (incluindo as apresentações dos 7 primeiros episódios); a instituição citada não é necessariamente o vínculo atual.${
+        <div class="origins-inst-section">
+          <div class="inst-mural-toolbar">
+            <div class="origins-block-title" style="margin:0">INSTITUIÇÕES NAS BIOS E ENTREVISTAS · ${allInstitutions.length} MAPEADAS · EXPOSIÇÃO IGUALITÁRIA</div>
+            <div class="inst-mural-controls">
+              <div class="inst-mode-switch" role="group" aria-label="Ordenação das instituições">
+                <button type="button" class="inst-mode-btn${this.institutionMode === "region" ? " active" : ""}" data-inst-mode="region" aria-pressed="${this.institutionMode === "region"}">Por território</button>
+                <button type="button" class="inst-mode-btn${this.institutionMode === "alpha" ? " active" : ""}" data-inst-mode="alpha" aria-pressed="${this.institutionMode === "alpha"}">A–Z</button>
+              </div>
+              <input type="search" id="retroInstFilterInput" class="inst-filter-input" value="${escapeHtml(this.institutionQuery)}" placeholder="Filtrar instituição..." aria-label="Filtrar instituição pelo nome" autocomplete="off">
+            </div>
+          </div>
+          <div id="retroInstDetail" class="inst-detail-tray"${detailHtml ? "" : " hidden"}>${detailHtml}</div>
+          <div id="retroInstMural" class="inst-mural">${this._renderInstitutionsMuralHtml(allInstitutions)}</div>
+        </div>
+        <p class="interview-map-note">Todas as instituições aparecem com o mesmo peso visual, em ordem alfabética, independentemente do número de citações. Clique em qualquer instituição para ver os convidados ligados a ela; a menção vem da bio oficial ou da entrevista e não indica necessariamente vínculo atual.${
           missingBios ? ` ${missingBios} convidados não têm bio detalhada.` : ""
         }</p>
       </article>`;
@@ -1922,6 +2115,7 @@ export class RetroView {
     if (interviewGrid) this._bindInterviewActions(interviewGrid);
     const fieldMapEl = this.container.querySelector("#retroFieldMap");
     if (fieldMapEl) this._bindInterviewActions(fieldMapEl);
+    this._bindInstitutionControls();
     this._updateFieldMapState();
     this._updateInterviewActiveFilters();
 
