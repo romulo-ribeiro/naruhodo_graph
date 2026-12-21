@@ -12,7 +12,7 @@ import { ICON_PLAY, apiFetch, compactEpisodeTitle, escapeHtml, formatDurationMin
 
 const RHYTHM_BLOCKS = ["K", "K", "A", "A", "K", "A", "A", "A", "K", "A", "A"];
 
-// Deterministic constellation layout for the "Mapa dos 82" (viewBox 1000×680).
+// Deterministic constellation layout for the "Mapa dos 83" (viewBox 1000×680).
 const INTERVIEW_FIELD_LAYOUT = {
   saude: { cx: 330, cy: 235, r: 185, labelY: 30 },
   vida: { cx: 740, cy: 220, r: 125, labelY: 72 },
@@ -186,8 +186,8 @@ export class RetroView {
   _renderSeriesSwitcher() {
     const d = this.liveData;
     const isum = this.interviewData?.summary || DEFAULT_INTERVIEW_SUMMARY;
-    const itotal = Number(isum.total ?? 82);
-    const ihours = Number(isum.total_hours ?? 131.7);
+    const itotal = Number(isum.total ?? 83);
+    const ihours = Number(isum.total_hours ?? 133.0);
     const first = this._interviewMonthYear(isum.first_date) || "set/2023";
     const themeActive = this.track !== "interviews";
     const interviewActive = this.track === "interviews";
@@ -210,8 +210,8 @@ export class RetroView {
 
   _renderThemeBridge() {
     const isum = this.interviewData?.summary || DEFAULT_INTERVIEW_SUMMARY;
-    const total = Number(isum.total ?? 82);
-    const hours = Number(isum.total_hours ?? 131.7);
+    const total = Number(isum.total ?? 83);
+    const hours = Number(isum.total_hours ?? 133.0);
     const first = this._interviewMonthYear(isum.first_date) || "set/2023";
     return `
       <section id="retro-serie-entrevista" class="retro-band retro-band-series-bridge" aria-label="Série paralela Naruhodo Entrevista">
@@ -845,7 +845,7 @@ export class RetroView {
       : DEFAULT_INTERVIEW_SUMMARY.by_institution || [];
     if (!byDegree.length && !byInstitution.length) return "";
 
-    const total = Number(summary.total ?? 82);
+    const total = Number(summary.total ?? 83);
     const missingBios = Number(summary.bios_missing ?? 0);
     const recognized = Number(summary.institutions_recognized ?? 0);
     const maxDegree = Math.max(1, ...byDegree.map((d) => Number(d.count || 0)));
@@ -1147,8 +1147,8 @@ export class RetroView {
   _renderInterviewsSection() {
     const data = this.interviewData;
     const summary = data?.summary || DEFAULT_INTERVIEW_SUMMARY;
-    const total = Number(summary.total ?? 82);
-    const totalHours = Number(summary.total_hours ?? 131.7);
+    const total = Number(summary.total ?? 83);
+    const totalHours = Number(summary.total_hours ?? 133.0);
     const avgMinutes = Math.round(Number(summary.avg_minutes ?? 96));
     const byYear = Array.isArray(summary.by_year) && summary.by_year.length ? summary.by_year : DEFAULT_INTERVIEW_SUMMARY.by_year;
     const maxYearCount = Math.max(1, ...byYear.map((y) => Number(y.count || 0)));

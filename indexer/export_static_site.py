@@ -123,7 +123,8 @@ def main() -> None:
 
     # Export all unique works into 128 compact shards in ONE fast SQL pass (~0.2s!)
     print("[export_static_site] Exporting sharded work reverse-lookups...")
-    db_path = Path(core_payloads["health.json"]["db"])
+    raw_db = Path(core_payloads["health.json"]["db"])
+    db_path = raw_db if raw_db.is_absolute() and raw_db.is_file() else (ROOT_DIR / "data" / raw_db.name)
     works_meta_path = ROOT_DIR / "data" / "works_metadata.json"
     works_map: dict[str, dict] = {}
     if works_meta_path.is_file():

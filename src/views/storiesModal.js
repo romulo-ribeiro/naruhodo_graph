@@ -309,7 +309,7 @@ export class StoriesModal {
             </div>
             <p style="margin:0;color:var(--zine-text-paper-muted);font-size:0.95rem">Ilustríssimo(a) ouvinte: uma década de Ken Fujioka e Altay de Souza testando o senso comum com ciência, boa conversa e muitas perguntas.</p>
             <p style="font-family:var(--font-quote);font-style:italic;font-weight:700;color:var(--zine-text-paper-muted);margin:0">“O podcast para quem tem fome de aprender.”</p>
-            <p style="font-family:var(--font-body);font-variant-numeric:tabular-nums;font-size:0.78rem;font-weight:700;color:var(--zine-text-paper-muted);margin:0">+ ${Number(isum.total ?? 82)} convidados no Naruhodo Entrevista (${escapeHtml(interviewHoursPt)}h · série paralela)</p>
+            <p style="font-family:var(--font-body);font-variant-numeric:tabular-nums;font-size:0.78rem;font-weight:700;color:var(--zine-text-paper-muted);margin:0">+ ${Number(isum.total ?? 83)} convidados no Naruhodo Entrevista (${escapeHtml(interviewHoursPt)}h · série paralela)</p>
           </div>
           <div class="story-col-visual">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;padding:1.25rem;border-radius:14px;background:var(--zine-paper-card);border:1px solid var(--zine-paper-border);font-variant-numeric:tabular-nums">
@@ -431,7 +431,7 @@ export class StoriesModal {
         </div>`;
       ctaHtml = `<button type="button" class="story-cta-btn" data-story-graph>Explorar mapa completo</button>`;
     } else if (this.index === 4) {
-      const total = Number(isum.total ?? 82);
+      const total = Number(isum.total ?? 83);
       const avgMin = Math.round(Number(isum.avg_minutes ?? 96));
       const firstMonthYear = formatMonthYearPt(isum.first_date) || "set/2023";
       const fieldsSorted = [...(isum.by_field || [])].sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
@@ -538,7 +538,7 @@ export class StoriesModal {
           <div class="story-col-narrative">
             <p class="retro-kicker kicker-lime" style="margin:0">Quem faz a pauta é você</p>
             <h2 style="font-family:var(--font-display);font-weight:800;font-size:2.05rem;line-height:1.06;margin:0">Agora o arquivo inteiro é seu</h2>
-            <p style="margin:0;color:var(--stage-text-soft);font-size:0.93rem;line-height:1.5">Procure qualquer ideia para ouvir o segundo exato, percorra o mapa de conexões, conheça os ${Number(isum.total ?? 82)} convidados do Naruhodo Entrevista e monte suas próprias trilhas de estudo.</p>
+            <p style="margin:0;color:var(--stage-text-soft);font-size:0.93rem;line-height:1.5">Procure qualquer ideia para ouvir o segundo exato, percorra o mapa de conexões, conheça os ${Number(isum.total ?? 83)} convidados do Naruhodo Entrevista e monte suas próprias trilhas de estudo.</p>
             <p style="margin:0;font-size:0.8rem;color:var(--stage-text-muted)">Quer rever depois? É só clicar em “Retrospectiva” no topo da página.</p>
           </div>
           <div class="story-col-visual">
@@ -553,7 +553,7 @@ export class StoriesModal {
               </button>
               <button type="button" class="story-explore-card" data-story-interviews>
                 <strong>Naruhodo Entrevista</strong>
-                <span>${Number(isum.total ?? 82)} convidados · ${escapeHtml(interviewHoursPt)}h</span>
+                <span>${Number(isum.total ?? 83)} convidados · ${escapeHtml(interviewHoursPt)}h</span>
               </button>
               <button type="button" class="story-explore-card" data-story-tab="ciencia">
                 <strong>Ciência &amp; Temas</strong>

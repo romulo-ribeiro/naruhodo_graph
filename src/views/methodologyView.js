@@ -27,8 +27,8 @@ export class MethodologyView {
       conceptMentions: 1573,
       altayShare: "64,5%",
       kenShare: "31,3%",
-      interviews: 82,
-      interviewHours: 131.7,
+      interviews: 83,
+      interviewHours: 133.0,
       interviewStart: "set/2023",
     };
   }
