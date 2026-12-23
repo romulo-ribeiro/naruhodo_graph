@@ -411,7 +411,10 @@ export class MethodologyView {
                   trabalho do Ken, do Altay, do Reginaldo e de toda a comunidade de ouvintes.
                 </p>
                 <p class="method-author-links">
-                  <strong>GitHub:</strong> <a href="https://github.com/rribeiro-42" target="_blank" rel="noopener noreferrer">github.com/rribeiro-42</a>
+                  <strong>Contato:</strong>
+                  <a href="https://www.linkedin.com/in/romulobribeiro" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+                  <span aria-hidden="true">·</span>
+                  <a href="https://github.com/rribeiro-42" target="_blank" rel="noopener noreferrer">GitHub</a>
                 </p>
               </div>
             </div>

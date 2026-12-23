@@ -3543,6 +3543,10 @@ body {
 }
 
 .method-author-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 0.5rem;
     margin: 0 !important;
     font-size: 0.84rem;
     color: var(--zine-text-paper-muted);
