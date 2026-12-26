@@ -1,4 +1,4 @@
-import { loadCovers } from "./src/covers.js";
+import { loadCovers, preloadAllCovers } from "./src/covers.js";
 import { StudioOverlays } from "./src/drawer.js";
 import { StudioPlayer } from "./src/player.js";
 import { apiFetch, graphUrl } from "./src/utils.js";
@@ -11,7 +11,7 @@ import { SearchView } from "./src/views/searchView.js";
 import { StoriesModal } from "./src/views/storiesModal.js";
 import { TrilhasView } from "./src/views/trilhasView.js";
 
-const VALID_TABS = new Set(["retrospectiva", "busca", "grafo", "atlas", "ciencia", "trilhas", "metodologia"]);
+const VALID_TABS = new Set(["mapa", "retrospectiva", "busca", "grafo", "atlas", "ciencia", "trilhas", "metodologia"]);
 const SPEED_STEPS = [1.0, 1.25, 1.5, 2.0];
 const THEME_STORAGE_KEY = "naruhodo_theme_v1";
 
@@ -70,9 +70,10 @@ speedBtn?.addEventListener("click", () => {
   speedBtn.textContent = `${rate.toFixed(rate % 1 === 0 ? 1 : 2).replace(/0$/, "")}×`;
 });
 
-let activeTab = "retrospectiva";
+let activeTab = "mapa";
 let retroView = null;
 let graphView = null;
+let searchView = null;
 let atlasView = null;
 let scienceView = null;
 let methodologyView = null;
@@ -94,10 +95,10 @@ function setCienciaSubtab(sub) {
 }
 
 function navigateToTab(tabName) {
-  const next = VALID_TABS.has(tabName) ? tabName : "retrospectiva";
+  const next = VALID_TABS.has(tabName) ? tabName : "mapa";
   activeTab = next;
 
-  const panelName = next === "atlas" ? "ciencia" : next;
+  const panelName = next === "atlas" ? "ciencia" : (next === "busca" || next === "grafo" ? "mapa" : next);
   document.querySelectorAll(".studio-tab").forEach((el) => {
     const isActive = el.dataset.tab === panelName;
     el.classList.toggle("active", isActive);
@@ -110,10 +111,11 @@ function navigateToTab(tabName) {
   });
 
   mainEl?.classList.toggle("is-retro", next === "retrospectiva");
+  mainEl?.classList.toggle("is-lens", panelName === "mapa");
 
   if (next === "retrospectiva") retroView?.activate();
   else retroView?.deactivate();
-  if (next === "grafo") graphView?.activate();
+  if (panelName === "mapa") graphView?.activate();
   else graphView?.deactivate();
   if (next === "atlas") setCienciaSubtab("atlas");
   if (next === "ciencia") setCienciaSubtab("overview");
@@ -134,10 +136,10 @@ document.querySelectorAll("[data-ciencia-sub]").forEach((btn) => {
 });
 
 function navigateToGraphNode(nodeId) {
-  if (window.location.hash !== "#grafo") {
-    window.location.hash = "#grafo";
+  if (window.location.hash !== "#mapa" && window.location.hash !== "#grafo") {
+    window.location.hash = "#mapa";
   } else {
-    navigateToTab("grafo");
+    navigateToTab("mapa");
   }
   graphView?.focusNode(nodeId);
 }
@@ -147,13 +149,22 @@ const overlays = new StudioOverlays({
   onNavigateToGraphNode: navigateToGraphNode,
 });
 
-const searchView = new SearchView({
+graphView = new GraphView({
+  player,
+  overlays,
+  onNodeSelected: (nodeId) => searchView?.scrollToNodeResult(nodeId),
+  onHighlightsApplied: (stats) => searchView?.applyGraphStats(stats),
+});
+
+searchView = new SearchView({
   player,
   overlays,
   onNavigateToGraphNode: navigateToGraphNode,
+  onSearchResults: (payload) => graphView?.setSearchHighlights(payload),
+  onSearchCleared: () => graphView?.clearSearchHighlights(),
+  onHoverGraphNode: (nodeId) => graphView?.hoverNodeFromResult(nodeId),
+  onGraphLayoutChanged: () => graphView?.refitHighlights(280),
 });
-
-graphView = new GraphView({ player, overlays });
 atlasView = new AtlasView({
   player,
   overlays,
@@ -173,8 +184,8 @@ new TrilhasView({
 });
 
 function runFullSearch(query) {
-  window.location.hash = "#busca";
-  navigateToTab("busca");
+  window.location.hash = "#mapa";
+  navigateToTab("mapa");
   const input = document.getElementById("searchInput");
   if (input && query) {
     input.value = query;
@@ -231,8 +242,8 @@ const storiesModal = new StoriesModal({
       .catch(() => overlays.openEpisode(String(fileId)));
   },
   onOpenGraph: () => {
-    window.location.hash = "#grafo";
-    navigateToTab("grafo");
+    window.location.hash = "#mapa";
+    navigateToTab("mapa");
   },
   onOpenInterviews: () => {
     window.location.hash = "#retro-entrevistas";
@@ -290,10 +301,10 @@ function syncTabFromHash() {
   }
   const params = new window.URLSearchParams(window.location.search);
   if (!rawHash && params.get("q")) {
-    navigateToTab("busca");
+    navigateToTab("mapa");
     return;
   }
-  navigateToTab(VALID_TABS.has(rawHash) ? rawHash : "retrospectiva");
+  navigateToTab(VALID_TABS.has(rawHash) ? rawHash : "mapa");
 }
 
 // Accessible mobile hamburger navigation menu (<= 860px)
@@ -353,13 +364,25 @@ async function loadHealthSummary() {
 }
 
 loadCovers();
+const startCoverPreload = () => {
+  preloadAllCovers({
+    concurrency: 8,
+    onBatchProgress: () => graphView?._scheduleCoverRedraw?.(),
+  });
+};
+if (typeof window.requestIdleCallback === "function") {
+  window.requestIdleCallback(startCoverPreload, { timeout: 600 });
+} else {
+  window.setTimeout(startCoverPreload, 250);
+}
 syncTabFromHash();
 searchView.restoreFromUrl();
 loadHealthSummary();
 const bootParams = new window.URLSearchParams(window.location.search);
 const bootHash = (window.location.hash || "").replace(/^#/, "").split("?")[0];
 const forceStories = bootParams.get("stories") === "1" || bootParams.get("retro") === "1";
-const isLandingEntry = !bootParams.get("q") && (!bootHash || bootHash === "retrospectiva" || bootHash === "retro-prologo");
+const isLandingEntry =
+  !bootParams.get("q") && (!bootHash || bootHash === "mapa" || bootHash === "retrospectiva" || bootHash === "retro-prologo");
 if (forceStories || (isLandingEntry && !hasSeenRetro())) {
   storiesModal.open(0);
 }

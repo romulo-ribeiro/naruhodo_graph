@@ -862,6 +862,24 @@ body.has-player {
     width: 100%;
     height: 100%;
     display: block;
+    touch-action: none;
+}
+
+.atlas-zoom-btns {
+    display: inline-flex;
+    gap: 0.35rem;
+}
+
+.atlas-zoom-btns .btn {
+    min-width: 38px;
+    padding: 0 0.65rem;
+    font-weight: 700;
+}
+
+@media (max-width: 760px) {
+    .atlas-canvas-wrap {
+        height: clamp(320px, 52dvh, 520px);
+    }
 }
 
 .atlas-tooltip {
@@ -1113,6 +1131,12 @@ body.has-player {
     transition: transform 120ms ease, background-color 120ms ease;
 }
 
+.lifeline-dot::after {
+    content: "";
+    position: absolute;
+    inset: -15px;
+}
+
 .lifeline-dot:hover {
     transform: translate(-50%, -50%) scale(1.38);
     background: var(--zine-bridge-paper);
@@ -1303,6 +1327,39 @@ body.has-player {
 
 .work-list li {
     margin-bottom: 0.45rem;
+}
+
+@media (max-width: 640px) {
+    .episode-drawer {
+        width: 100vw;
+        border-left: 0;
+    }
+
+    .drawer-body {
+        padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    }
+
+    .btn-player-ctrl {
+        min-height: 40px;
+        min-width: 40px;
+        padding: 0.3rem 0.65rem;
+    }
+
+    .player-dock {
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+}
+
+@media (max-width: 480px) {
+    .hbar-row {
+        grid-template-columns: 1fr auto;
+        gap: 0.25rem 0.5rem;
+    }
+
+    .hbar-label {
+        grid-column: 1 / -1;
+        white-space: normal;
+    }
 }
 
 .footer {

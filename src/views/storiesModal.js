@@ -303,7 +303,7 @@ export class StoriesModal {
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem">
               <div>
                 <p class="retro-kicker kicker-hanko" style="margin-bottom:0.3rem">Edição de 10 anos · 2016–2026</p>
-                <h2 style="font-family:var(--font-display);font-weight:800;font-size:2.35rem;line-height:1.02;margin:0;letter-spacing:-0.03em">10 anos de<br>Naruhodo!</h2>
+                <h2 style="font-family:var(--font-display);font-weight:800;font-size:clamp(1.75rem, 6.5vw, 2.35rem);line-height:1.02;margin:0;letter-spacing:-0.03em">10 anos de<br>Naruhodo!</h2>
               </div>
               <img class="story-show-cover" src="${escapeHtml(showCover)}" alt="Capa oficial do Naruhodo!" width="78" height="78" decoding="async" referrerpolicy="no-referrer">
             </div>
@@ -335,7 +335,7 @@ export class StoriesModal {
         <div class="story-split">
           <div class="story-col-narrative">
             <p class="retro-kicker kicker-lime" style="margin:0">O conceito que mais voltou</p>
-            <div style="font-family:var(--font-display);font-weight:800;font-size:4.6rem;line-height:0.92;color:var(--zine-lime);letter-spacing:-0.04em;font-variant-numeric:tabular-nums">${top.mentions}×</div>
+            <div style="font-family:var(--font-display);font-weight:800;font-size:clamp(2.9rem, 11vw, 4.6rem);line-height:0.92;color:var(--zine-lime);letter-spacing:-0.04em;font-variant-numeric:tabular-nums">${top.mentions}×</div>
             <h2 style="font-family:var(--font-display);font-weight:800;font-size:1.7rem;line-height:1.12;margin:0">${escapeHtml(top.name)}</h2>
             <p style="margin:0;color:#dbe4ff;font-size:0.92rem">Aparece em ${top.episodes} de ${d.episodes} episódios (${topPct}% do acervo) — ${ratio}× mais vezes que o segundo colocado.</p>
             <p style="font-family:var(--font-quote);font-style:italic;font-weight:700;color:var(--zine-lime);margin:0;font-size:0.9rem">“Antes de perguntar ‘o quê’, pergunte ‘por que existe assim’.”</p>
@@ -403,7 +403,7 @@ export class StoriesModal {
         <div class="story-split">
           <div class="story-col-narrative">
             <p class="retro-kicker kicker-bib-ink" style="margin:0">As conexões entre episódios</p>
-            <div style="font-family:var(--font-display);font-weight:800;font-size:4.2rem;line-height:0.92;color:var(--stage-bib);letter-spacing:-0.04em;font-variant-numeric:tabular-nums">+${d.citationsAudio}</div>
+            <div style="font-family:var(--font-display);font-weight:800;font-size:clamp(2.7rem, 10vw, 4.2rem);line-height:0.92;color:var(--stage-bib);letter-spacing:-0.04em;font-variant-numeric:tabular-nums">+${d.citationsAudio}</div>
             <h2 style="font-family:var(--font-display);font-weight:800;font-size:1.55rem;line-height:1.15;margin:0">citações descobertas no áudio</h2>
             <div style="padding:0.95rem;border-radius:12px;background:var(--stage-card);border:1px solid var(--stage-bridge)">
               ${brCovA && brCovB ? `<div class="cover-pair" style="margin-bottom:0.55rem">${brCovA}<span class="cover-pair-sep" aria-hidden="true">×</span>${brCovB}</div>` : ""}
@@ -461,7 +461,7 @@ export class StoriesModal {
         <div class="story-split">
           <div class="story-col-narrative">
             <p class="retro-kicker kicker-lime" style="margin:0">Série paralela · desde ${escapeHtml(firstMonthYear)}</p>
-            <div style="font-family:var(--font-display);font-weight:800;font-size:4.2rem;line-height:0.92;color:var(--interview-accent);letter-spacing:-0.04em;font-variant-numeric:tabular-nums">${total}</div>
+            <div style="font-family:var(--font-display);font-weight:800;font-size:clamp(2.7rem, 10vw, 4.2rem);line-height:0.92;color:var(--interview-accent);letter-spacing:-0.04em;font-variant-numeric:tabular-nums">${total}</div>
             <h2 style="font-family:var(--font-display);font-weight:800;font-size:1.55rem;line-height:1.12;margin:0">convidados em ${escapeHtml(interviewHoursPt)}h de conversa</h2>
             <p style="margin:0;color:var(--interview-text-muted);font-size:0.88rem">Duração média de ${avgMin} min — fora das contas dos ${d.episodes} episódios temáticos.</p>
             <div style="padding:0.85rem 0.95rem;border-radius:12px;background:var(--interview-card);border:1px solid var(--interview-border);display:flex;flex-direction:column;gap:0.35rem">
@@ -537,27 +537,31 @@ export class StoriesModal {
         <div class="story-split">
           <div class="story-col-narrative">
             <p class="retro-kicker kicker-lime" style="margin:0">Quem faz a pauta é você</p>
-            <h2 style="font-family:var(--font-display);font-weight:800;font-size:2.05rem;line-height:1.06;margin:0">Agora o arquivo inteiro é seu</h2>
-            <p style="margin:0;color:var(--stage-text-soft);font-size:0.93rem;line-height:1.5">Procure qualquer ideia para ouvir o segundo exato, percorra o mapa de conexões, conheça os ${Number(isum.total ?? 83)} convidados do Naruhodo Entrevista e monte suas próprias trilhas de estudo.</p>
+            <h2 style="font-family:var(--font-display);font-weight:800;font-size:clamp(1.6rem, 5.8vw, 2.05rem);line-height:1.06;margin:0">Agora o arquivo inteiro é seu</h2>
+            <p style="margin:0;color:var(--stage-text-soft);font-size:0.93rem;line-height:1.5">Busque qualquer ideia no áudio e veja os achados no mapa, percorra a linha do tempo de 10 anos e os ${Number(isum.total ?? 83)} convidados do Entrevista, explore a ciência citada, monte trilhas e confira a metodologia aberta.</p>
             <p style="margin:0;font-size:0.8rem;color:var(--stage-text-muted)">Quer rever depois? É só clicar em “Retrospectiva” no topo da página.</p>
           </div>
           <div class="story-col-visual">
             <div class="story-explore-grid">
-              <button type="button" class="story-explore-card" data-story-tab="busca">
-                <strong>Busca no áudio</strong>
-                <span>Encontre o segundo exato da fala</span>
+              <button type="button" class="story-explore-card story-explore-card-featured" data-story-tab="mapa">
+                <strong>Mapa &amp; Busca</strong>
+                <span>Busque trechos no áudio e explore ${d.episodes} episódios conectados</span>
               </button>
-              <button type="button" class="story-explore-card" data-story-tab="grafo">
-                <strong>Mapa de conexões</strong>
-                <span>${d.episodes} episódios e temas irmãos</span>
-              </button>
-              <button type="button" class="story-explore-card" data-story-interviews>
-                <strong>Naruhodo Entrevista</strong>
-                <span>${Number(isum.total ?? 83)} convidados · ${escapeHtml(interviewHoursPt)}h</span>
+              <button type="button" class="story-explore-card" data-story-tab="retrospectiva">
+                <strong>10 Anos</strong>
+                <span>A década em dados e ${Number(isum.total ?? 83)} entrevistas (${escapeHtml(interviewHoursPt)}h)</span>
               </button>
               <button type="button" class="story-explore-card" data-story-tab="ciencia">
                 <strong>Ciência &amp; Temas</strong>
-                <span>${d.citationsTotal.toLocaleString("pt-BR")} citações e conceitos</span>
+                <span>${d.citationsTotal.toLocaleString("pt-BR")} citações, conceitos e atlas temático</span>
+              </button>
+              <button type="button" class="story-explore-card" data-story-tab="trilhas">
+                <strong>Trilhas</strong>
+                <span>Roteiros prontos e sob medida por assunto</span>
+              </button>
+              <button type="button" class="story-explore-card" data-story-tab="metodologia">
+                <strong>Metodologia</strong>
+                <span>Auditoria das citações, fontes e créditos</span>
               </button>
             </div>
           </div>

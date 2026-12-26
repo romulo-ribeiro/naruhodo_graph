@@ -32,15 +32,15 @@ typography:
   display:
     fontFamily: "Bricolage Grotesque, system-ui, -apple-system, sans-serif"
     fontSize: "clamp(2.4rem, 4.6vw, 3.85rem)"
-    fontWeight: 800
-    lineHeight: 1.05
-    letterSpacing: "-0.03em"
+    fontWeight: 700
+    lineHeight: 1.12
+    letterSpacing: "-0.02em"
   headline:
     fontFamily: "Bricolage Grotesque, system-ui, -apple-system, sans-serif"
     fontSize: "clamp(1.85rem, 3.2vw, 2.6rem)"
-    fontWeight: 800
-    lineHeight: 1.1
-    letterSpacing: "-0.025em"
+    fontWeight: 700
+    lineHeight: 1.16
+    letterSpacing: "-0.02em"
   title:
     fontFamily: "Bricolage Grotesque, system-ui, -apple-system, sans-serif"
     fontSize: "1.22rem"
@@ -56,12 +56,12 @@ typography:
   button:
     fontFamily: "DM Sans, system-ui, -apple-system, sans-serif"
     fontSize: "0.86rem"
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: 1.4
-    letterSpacing: "0.01em"
+    letterSpacing: "normal"
   input:
     fontFamily: "DM Sans, system-ui, -apple-system, sans-serif"
-    fontSize: "0.92rem"
+    fontSize: "0.94rem"
     fontWeight: 400
     lineHeight: 1.4
     letterSpacing: "normal"
@@ -73,16 +73,16 @@ typography:
     letterSpacing: "normal"
   quote:
     fontFamily: "Fraunces, Georgia, serif"
-    fontSize: "0.92rem"
-    fontWeight: 700
-    lineHeight: 1.55
+    fontSize: "0.98rem"
+    fontWeight: 400
+    lineHeight: 1.58
     letterSpacing: "normal"
   label:
-    fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, monospace"
-    fontSize: "0.72rem"
-    fontWeight: 700
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+    fontSize: "0.75rem"
+    fontWeight: 600
     lineHeight: 1.4
-    letterSpacing: "0.06em"
+    letterSpacing: "0.02em"
 rounded:
   xs: "4px"
   sm: "5px"
@@ -210,7 +210,7 @@ The Naruhodo Entrevista track is the one cobalt plate in the retrospective: a ra
 **Key Characteristics:**
 - Alternating full-bleed plates: sumi-ink → warm paper → research cobalt, with 1296px inner measures and a sticky ink topbar.
 - Carved hanko seal as the single rotated motif; hanko vermilion as the only primary action/identity color.
-- Four-type voice: Bricolage Grotesque display, DM Sans body, JetBrains Mono data/labels, Fraunces italic quotes.
+- Original non-mono voices: Bricolage Grotesque (display), DM Sans (body, UI controls & tabular metadata), Fraunces (italic quotes), with system `ui-monospace` reserved strictly for timestamps and code.
 - Evidence typography: mono timestamps, tabular numerals, kickers, ledger bars and hairline rules.
 - Flat editorial surfaces with functional lift only on audio dock, poster, covers, Stories device and drawers.
 - WCAG 2.1 AA/AAA token pairs, 44px primary controls, subtle 0.12–0.16s transitions and reduced-motion-aware motion.
@@ -249,11 +249,11 @@ A high-contrast archival palette: sumi ink and warm paper carry the page, resear
 ## Typography
 
 **Display Font:** Bricolage Grotesque (Google Fonts 600/700/800; fallback `system-ui, -apple-system, sans-serif`)
-**Body Font:** DM Sans (Google Fonts 400/500/700 + italic; fallback `system-ui, -apple-system, sans-serif`)
-**Label/Mono Font:** JetBrains Mono (Google Fonts 500/700; fallback `ui-monospace, SFMono-Regular, monospace`)
-**Quote Font:** Fraunces (Google Fonts italic 700; fallback `Georgia, serif`)
+**Body & UI Font:** DM Sans (Google Fonts 400/500/700 + italic; fallback `system-ui, -apple-system, sans-serif`)
+**Quote Font:** Fraunces (Google Fonts italic 400/700; fallback `Georgia, serif`)
+**Code / Timestamp Font:** System `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`
 
-**Character:** A heavy, tightly tracked editorial display face for chapter headlines and big numbers; plain, readable DM Sans for Portuguese prose; monospaced ledger metadata for time, counts and system labels; italic serif for quoted audio passages and pull-quotes. The contrast between wide ink/paper plates and small tracked mono labels is the editorial voice.
+**Character:** Preserves the original Naruhodo! non-monospace voices (`Bricolage Grotesque` display, `DM Sans` prose & controls, `Fraunces` italic quotes), while dropping decorative monospace from UI controls in favor of clean sentence-case `DM Sans` with `tabular-nums`. System `ui-monospace` is reserved strictly for timestamps, DOIs, and code snippets.
 
 ### Hierarchy
 - **Display** (800, `clamp(2.4rem, 4.6vw, 3.85rem)`, 1.05, -0.03em): retrospective hero `h1` ("10 anos perguntando 'por quê?'").

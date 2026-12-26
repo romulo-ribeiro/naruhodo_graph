@@ -12,14 +12,35 @@ import {
 } from "../utils.js";
 
 export class SearchView {
-  constructor({ player, overlays, onNavigateToGraphNode }) {
+  constructor({ player, overlays, onNavigateToGraphNode, onSearchResults, onSearchCleared, onHoverGraphNode, onGraphLayoutChanged }) {
     this.player = player;
     this.overlays = overlays;
     this.onNavigateToGraphNode = onNavigateToGraphNode;
+    this.onSearchResults = onSearchResults;
+    this.onSearchCleared = onSearchCleared;
+    this.onHoverGraphNode = onHoverGraphNode;
+    this.onGraphLayoutChanged = onGraphLayoutChanged;
 
+    this.shell = document.getElementById("view-mapa");
     this.form = document.getElementById("searchForm");
     this.input = document.getElementById("searchInput");
     this.modeSelect = document.getElementById("modeSelect");
+    this.clearBtn = document.getElementById("searchClearBtn");
+    this.closeDrawerBtn = document.getElementById("lensCloseDrawerBtn");
+    this.expandColsBtn = document.getElementById("lensExpandColsBtn");
+    this.expandColsLabel = document.getElementById("lensExpandColsLabel");
+    this.sheetHandle = document.getElementById("lensSheetHandle");
+    this.fullscreenBtn = document.getElementById("lensMobileFullscreenBtn");
+    this.fullscreenLabel = document.getElementById("lensMobileFullscreenLabel");
+    this.drawerBody = document.getElementById("lensDrawerBody");
+    this.resultsSummary = document.getElementById("lensResultsSummary");
+    this.matchBadge = document.getElementById("lensMatchBadge");
+    this.matchBadgeText = document.getElementById("lensMatchBadgeText");
+    this.highlightLegend = document.getElementById("lensHighlightLegend");
+    this.legendPassageCount = document.getElementById("legendPassageCount");
+    this.legendRefCount = document.getElementById("legendRefCount");
+    this.passagesTabCount = document.getElementById("passagesTabCount");
+    this.referencesTabCount = document.getElementById("referencesTabCount");
     this.statusBanner = document.getElementById("statusBanner");
     this.aiAdvisorBox = document.getElementById("aiAdvisorBox");
     this.resultsGrid = document.getElementById("resultsGrid");
@@ -39,11 +60,47 @@ export class SearchView {
       this.runSearch(this.input.value, this.modeSelect.value, this.selectedSpeaker);
     });
 
-    document.querySelectorAll("#view-busca .chip[data-q]").forEach((chip) => {
+    this.input?.addEventListener("input", () => {
+      if (this.clearBtn) this.clearBtn.hidden = !this.input.value.trim();
+    });
+
+    this.clearBtn?.addEventListener("click", () => this.clearSearch());
+    this.closeDrawerBtn?.addEventListener("click", () => this.clearSearch());
+
+    document.querySelectorAll("#view-mapa .chip[data-q], #view-busca .chip[data-q]").forEach((chip) => {
       chip.addEventListener("click", () => {
         this.input.value = chip.dataset.q || "";
+        if (this.clearBtn) this.clearBtn.hidden = !this.input.value.trim();
         this.runSearch(this.input.value, this.modeSelect.value, this.selectedSpeaker);
       });
+    });
+
+    document.querySelectorAll("[data-drawer-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => this.setActiveDrawerTab(tab.dataset.drawerTab));
+    });
+
+    this.expandColsBtn?.addEventListener("click", () => {
+      if (!this.shell) return;
+      const expanded = this.shell.dataset.drawerMode !== "expanded";
+      this.shell.dataset.drawerMode = expanded ? "expanded" : "drawer";
+      this.expandColsBtn.setAttribute("aria-pressed", String(expanded));
+      if (this.expandColsLabel) {
+        this.expandColsLabel.textContent = expanded ? "Voltar ao mapa" : "Ver em 2 colunas";
+      }
+      if (!expanded) this.onGraphLayoutChanged?.();
+    });
+
+    this.sheetHandle?.addEventListener("click", () => {
+      if (!this.shell || this.shell.dataset.state !== "results") return;
+      const cur = this.shell.dataset.mobileSheet || "half";
+      const next = cur === "half" ? "full" : cur === "full" ? "peek" : "half";
+      this._setMobileSheet(next);
+    });
+
+    this.fullscreenBtn?.addEventListener("click", () => {
+      if (!this.shell) return;
+      const isPeek = this.shell.dataset.mobileSheet === "peek";
+      this._setMobileSheet(isPeek ? "half" : "peek");
     });
 
     document.querySelectorAll("#speakerPills .pill-btn").forEach((btn) => {
@@ -59,11 +116,82 @@ export class SearchView {
     });
   }
 
+  _setMobileSheet(state) {
+    if (!this.shell) return;
+    this.shell.dataset.mobileSheet = state;
+    const isPeek = state === "peek";
+    if (this.fullscreenBtn) this.fullscreenBtn.setAttribute("aria-pressed", String(isPeek));
+    if (this.fullscreenLabel) this.fullscreenLabel.textContent = isPeek ? "Ver lista" : "Expandir mapa";
+    if (state !== "full") this.onGraphLayoutChanged?.();
+  }
+
+  setActiveDrawerTab(col) {
+    const next = col === "references" ? "references" : "passages";
+    if (this.shell) this.shell.dataset.activeCol = next;
+    document.querySelectorAll("[data-drawer-tab]").forEach((tab) => {
+      const active = tab.dataset.drawerTab === next;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+    if (this.drawerBody) this.drawerBody.scrollTop = 0;
+  }
+
+  clearSearch() {
+    if (this.input) this.input.value = "";
+    if (this.clearBtn) this.clearBtn.hidden = true;
+    this.lastSearch = { query: "", speaker: this.selectedSpeaker };
+    this.resultsGrid.hidden = true;
+    if (this.aiAdvisorBox) this.aiAdvisorBox.hidden = true;
+    if (this.matchBadge) this.matchBadge.hidden = true;
+    if (this.highlightLegend) this.highlightLegend.hidden = true;
+    this.hideStatus();
+    if (this.shell) {
+      this.shell.dataset.state = "landing";
+      this.shell.dataset.drawerMode = "drawer";
+      this._setMobileSheet("half");
+    }
+    if (this.expandColsBtn) this.expandColsBtn.setAttribute("aria-pressed", "false");
+    if (this.expandColsLabel) this.expandColsLabel.textContent = "Ver em 2 colunas";
+    const params = new window.URLSearchParams(window.location.search);
+    params.delete("q");
+    params.delete("mode");
+    const qs = params.toString();
+    window.history.replaceState(null, "", `${qs ? `?${qs}` : window.location.pathname}#mapa`);
+    this.onSearchCleared?.();
+  }
+
+  scrollToNodeResult(nodeId) {
+    if (!this.shell || this.shell.dataset.state !== "results") return;
+    const id = String(nodeId);
+    const passageCard = this.passagesList?.querySelector(`[data-graph-node-id="${id}"]`);
+    const refCard = this.referencesList?.querySelector(`[data-graph-node-id="${id}"]`);
+    const target = passageCard || refCard;
+    if (!target) return;
+    if (this.shell.dataset.drawerMode !== "expanded") {
+      this.setActiveDrawerTab(passageCard ? "passages" : "references");
+    }
+    if (window.innerWidth <= 900 && this.shell.dataset.mobileSheet === "peek") {
+      this._setMobileSheet("half");
+    }
+    window.requestAnimationFrame(() => {
+      target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      target.classList.add("is-graph-synced");
+      window.setTimeout(() => target.classList.remove("is-graph-synced"), 1600);
+    });
+  }
+
+  _bindCardGraphSync(card, nodeId) {
+    if (nodeId == null) return;
+    card.dataset.graphNodeId = String(nodeId);
+    card.addEventListener("mouseenter", () => this.onHoverGraphNode?.(nodeId));
+    card.addEventListener("mouseleave", () => this.onHoverGraphNode?.(null));
+  }
+
   _syncSpeakerUrl(val) {
     const params = new window.URLSearchParams(window.location.search);
     if (val) params.set("speaker", val);
     else params.delete("speaker");
-    const hash = window.location.hash || "#busca";
+    const hash = window.location.hash || "#mapa";
     window.history.replaceState(null, "", `?${params.toString()}${hash}`);
   }
 
@@ -88,6 +216,7 @@ export class SearchView {
   renderPassageCard(hit) {
     const card = document.createElement("article");
     card.className = "card";
+    this._bindCardGraphSync(card, hit.graph_node_id ?? hit.episode_number);
 
     const otherMoments = Array.isArray(hit.other_moments) ? hit.other_moments : [];
     const totalMoments = Number(hit.matching_moments_count || (1 + otherMoments.length));
@@ -234,6 +363,7 @@ export class SearchView {
   renderReferenceCard(hit) {
     const card = document.createElement("article");
     card.className = "card";
+    this._bindCardGraphSync(card, hit.graph_node_id ?? hit.episode_number);
 
     const wm = hit.work_metadata;
     const meta = document.createElement("div");
@@ -458,15 +588,22 @@ export class SearchView {
     this.selectedSpeaker = cleanSpeaker;
     this._syncSpeakerPills(cleanSpeaker);
     if (this.aiAdvisorBox) this.aiAdvisorBox.hidden = true;
+    if (this.clearBtn) this.clearBtn.hidden = !clean;
     if (!clean) {
       this.resultsGrid.hidden = true;
       this.showStatus("Digite uma ideia, tema ou referência para pesquisar.");
       return;
     }
 
+    if (this.shell) {
+      this.shell.dataset.state = "results";
+      this._setMobileSheet("half");
+    }
+    this.setActiveDrawerTab("passages");
+
     const params = new window.URLSearchParams({ q: clean, mode });
     if (cleanSpeaker) params.set("speaker", cleanSpeaker);
-    const hash = window.location.hash || "#busca";
+    const hash = window.location.hash && window.location.hash !== "#retrospectiva" ? window.location.hash : "#mapa";
     window.history.replaceState(null, "", `?${params.toString()}${hash}`);
 
     const spLabel = cleanSpeaker ? ` (filtro: ${cleanSpeaker})` : "";
@@ -484,6 +621,11 @@ export class SearchView {
       this.referencesList.innerHTML = "";
       this.passagesCount.textContent = String(passages.length);
       this.referencesCount.textContent = String(references.length);
+      if (this.passagesTabCount) this.passagesTabCount.textContent = String(passages.length);
+      if (this.referencesTabCount) this.referencesTabCount.textContent = String(references.length);
+      if (this.resultsSummary) {
+        this.resultsSummary.textContent = `${passages.length} trechos · ${references.length} referências`;
+      }
 
       if (passages.length === 0) {
         this.passagesList.innerHTML =
@@ -500,6 +642,9 @@ export class SearchView {
       } else {
         references.forEach((h) => this.referencesList.appendChild(this.renderReferenceCard(h)));
       }
+
+      const graphStats = this.onSearchResults?.({ query: clean, passages, references });
+      this.applyGraphStats(graphStats);
 
       this.resultsGrid.hidden = false;
       if (passages.length > 0) {
@@ -518,6 +663,111 @@ export class SearchView {
         ? "Muitas buscas seguidas por aqui. Espere um pouquinho e tente de novo, ou explore o mapa de conexões."
         : "A busca não respondeu agora. Tente novamente em instantes ou explore o mapa de conexões.";
       this.showStatus(msg, true);
+    }
+  }
+
+  applyGraphStats(stats) {
+    this._updateGraphBadges(stats);
+    this._decorateResultRelations(stats?.nodeRelations || null);
+  }
+
+  _formatRelGroup(ids, { cls, symbol, label, title }) {
+    const shown = ids.slice(0, 3);
+    const extra = ids.length - shown.length;
+    const btns = shown
+      .map((id) => `<button type="button" class="rel-ep-btn" data-rel-node="${escapeHtml(id)}">#${escapeHtml(id)}</button>`)
+      .join(", ");
+    const tail = extra > 0 ? ` <span class="rel-more">+${extra}</span>` : "";
+    return `<span class="rel-tag ${cls}" title="${escapeHtml(title)}"><span class="rel-glyph" aria-hidden="true">${symbol}</span>${escapeHtml(label)} ${btns}${tail}</span>`;
+  }
+
+  _decorateResultRelations(nodeRelations) {
+    const containers = [
+      { el: this.passagesList, kind: "passage" },
+      { el: this.referencesList, kind: "reference" },
+    ];
+    for (const { el, kind } of containers) {
+      if (!el) continue;
+      el.querySelectorAll(".card[data-graph-node-id]").forEach((card) => {
+        card.querySelector(".card-graph-relations")?.remove();
+        const nodeId = card.dataset.graphNodeId;
+        const rel = nodeRelations?.[nodeId];
+        const parts = [];
+
+        if (rel?.inPassages && rel?.inReferences) {
+          parts.push('<span class="rel-tag rel-tag-role-passage"><span class="rel-dot rel-dot-passage" aria-hidden="true"></span><span class="rel-dot rel-dot-ref" aria-hidden="true"></span>Trecho e nota no mapa</span>');
+        } else if (kind === "passage") {
+          parts.push('<span class="rel-tag rel-tag-role-passage"><span class="rel-dot rel-dot-passage" aria-hidden="true"></span>Trecho no mapa</span>');
+        } else {
+          parts.push('<span class="rel-tag rel-tag-role-ref"><span class="rel-dot rel-dot-ref" aria-hidden="true"></span>Nota no mapa</span>');
+        }
+
+        if (rel?.outMatches?.length) {
+          parts.push(this._formatRelGroup(rel.outMatches, {
+            cls: "rel-tag-out",
+            symbol: "→",
+            label: "Citou",
+            title: "Este episódio citou estes outros resultados",
+          }));
+        }
+        if (rel?.inMatches?.length) {
+          parts.push(this._formatRelGroup(rel.inMatches, {
+            cls: "rel-tag-in",
+            symbol: "←",
+            label: "Citado por",
+            title: "Este episódio foi citado por estes outros resultados",
+          }));
+        }
+        if (rel?.bridges?.length) {
+          parts.push(this._formatRelGroup(rel.bridges, {
+            cls: "rel-tag-bridge",
+            symbol: "⋯",
+            label: "Tema irmão",
+            title: "Relação semântica sugerida — não é citação direta",
+          }));
+        }
+        if (rel?.cocits?.length) {
+          parts.push(this._formatRelGroup(rel.cocits, {
+            cls: "rel-tag-cocit",
+            symbol: "⋯",
+            label: "Mesmo estudo",
+            title: "Episódios que citam a mesma referência bibliográfica",
+          }));
+        }
+
+        const strip = document.createElement("div");
+        strip.className = "card-graph-relations";
+        strip.innerHTML = parts.join("");
+        strip.querySelectorAll("[data-rel-node]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.onNavigateToGraphNode?.(btn.dataset.relNode);
+          });
+        });
+
+        const anchor = card.querySelector(".card-actions");
+        if (anchor && anchor.parentElement) {
+          anchor.parentElement.insertBefore(strip, anchor);
+        } else {
+          card.appendChild(strip);
+        }
+      });
+    }
+  }
+
+  _updateGraphBadges(stats) {
+    if (stats && stats.matchedCount > 0) {
+      if (this.matchBadge) this.matchBadge.hidden = false;
+      if (this.matchBadgeText) {
+        const edgeSuffix = stats.internalEdges > 0 ? ` · ${stats.internalEdges} citações` : "";
+        this.matchBadgeText.textContent = `${stats.matchedCount} nós iluminados${edgeSuffix}`;
+      }
+      if (this.highlightLegend) this.highlightLegend.hidden = false;
+      if (this.legendPassageCount) this.legendPassageCount.textContent = String(stats.passageCount);
+      if (this.legendRefCount) this.legendRefCount.textContent = String(stats.refOnlyCount ?? stats.referenceCount);
+    } else {
+      if (this.matchBadge) this.matchBadge.hidden = true;
+      if (this.highlightLegend) this.highlightLegend.hidden = true;
     }
   }
 

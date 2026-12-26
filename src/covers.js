@@ -7,7 +7,9 @@ let _coversMap = {};
 let _showCover = DEFAULT_SHOW_COVER;
 let _loaded = false;
 let _promise = null;
+let _preloadPromise = null;
 const _listeners = new Set();
+const COVER_IMG_CACHE = new Map();
 
 function normalizeKey(epOrFileId) {
   if (epOrFileId === null || epOrFileId === undefined) return "";
@@ -66,6 +68,201 @@ export function getCoverUrl(epOrFileId) {
   const key = normalizeKey(epOrFileId);
   if (!key) return "";
   return _coversMap[key] || "";
+}
+
+function makeCircleSprite(img, size = 64) {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return null;
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    const side = Math.min(iw, ih);
+    const sx = (iw - side) / 2;
+    const sy = (ih - side) / 2;
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+    return canvas;
+  } catch {
+    return null;
+  }
+}
+
+let _pendingQueue = null;
+let _queuedSet = new Set();
+let _priorityIds = [];
+
+function notifyListeners(set) {
+  for (const fn of set) {
+    try {
+      fn();
+    } catch {
+      // ignore listener errors
+    }
+  }
+  set.clear();
+}
+
+function loadCoverUrlIntoCache(url, onLoaded, onDone) {
+  if (!url) return null;
+  const existing = COVER_IMG_CACHE.get(url);
+  if (existing) {
+    if (existing.status === "ready") return existing;
+    if (existing.status === "loading") {
+      if (onLoaded) existing.listeners.add(onLoaded);
+      if (onDone) existing.doneListeners.add(onDone);
+    }
+    return null;
+  }
+
+  const img = new window.Image();
+  img.decoding = "async";
+  img.referrerPolicy = "no-referrer";
+  const entry = {
+    status: "loading",
+    img,
+    sprite: null,
+    retries: 0,
+    listeners: new Set(onLoaded ? [onLoaded] : []),
+    doneListeners: new Set(onDone ? [onDone] : []),
+  };
+  COVER_IMG_CACHE.set(url, entry);
+
+  img.onload = () => {
+    entry.status = "ready";
+    entry.sprite = makeCircleSprite(img, 64);
+    notifyListeners(entry.listeners);
+    notifyListeners(entry.doneListeners);
+  };
+  img.onerror = () => {
+    if (entry.retries < 1) {
+      entry.retries += 1;
+      window.setTimeout(() => {
+        if (entry.status !== "loading") return;
+        img.src = url;
+      }, 700);
+      return;
+    }
+    entry.status = "error";
+    entry.listeners.clear();
+    notifyListeners(entry.doneListeners);
+  };
+  img.src = url;
+  return null;
+}
+
+export function getReadyCoverAsset(epOrFileId) {
+  const url = getCoverUrl(epOrFileId);
+  if (!url) return null;
+  const entry = COVER_IMG_CACHE.get(url);
+  return entry?.status === "ready" ? { img: entry.img, sprite: entry.sprite } : null;
+}
+
+export function requestCoverAsset(epOrFileId, onLoaded) {
+  const url = getCoverUrl(epOrFileId);
+  const entry = loadCoverUrlIntoCache(url, onLoaded);
+  return entry ? { img: entry.img, sprite: entry.sprite } : null;
+}
+
+export function requestCoverImage(epOrFileId, onLoaded) {
+  const url = getCoverUrl(epOrFileId);
+  const entry = loadCoverUrlIntoCache(url, onLoaded);
+  return entry ? entry.img : null;
+}
+
+export function prioritizeCovers(epIds = []) {
+  if (!Array.isArray(epIds) || epIds.length === 0) return;
+  _priorityIds = epIds.map((id) => String(id));
+  if (!_pendingQueue) return;
+
+  const priorityUrls = [];
+  const seen = new Set();
+  for (const id of _priorityIds) {
+    const url = getCoverUrl(id);
+    if (!url || seen.has(url)) continue;
+    const entry = COVER_IMG_CACHE.get(url);
+    if (entry && (entry.status === "ready" || entry.status === "error")) continue;
+    if (_queuedSet.has(url)) {
+      seen.add(url);
+      priorityUrls.push(url);
+    }
+  }
+  if (priorityUrls.length === 0) return;
+  const rest = _pendingQueue.filter((u) => !seen.has(u));
+  _pendingQueue = [...priorityUrls, ...rest];
+}
+
+export function preloadAllCovers({ concurrency = 10, priorityIds = [], onBatchProgress } = {}) {
+  if (priorityIds.length > 0) prioritizeCovers(priorityIds);
+  if (_preloadPromise) return _preloadPromise;
+
+  _preloadPromise = loadCovers().then(() => {
+    const ordered = [];
+    const seen = new Set();
+    const pushUrl = (u) => {
+      if (u && !seen.has(u)) {
+        seen.add(u);
+        ordered.push(u);
+      }
+    };
+    for (const id of _priorityIds) pushUrl(getCoverUrl(id));
+    pushUrl(getShowCoverUrl());
+    for (const u of Object.values(_coversMap)) pushUrl(u);
+    if (ordered.length === 0) return;
+
+    _pendingQueue = ordered;
+    _queuedSet = seen;
+    let completed = 0;
+    const workerCount = Math.max(1, Math.min(concurrency, ordered.length));
+
+    const notify = () => {
+      if (typeof onBatchProgress !== "function") return;
+      try {
+        onBatchProgress();
+      } catch {
+        // ignore callback errors
+      }
+    };
+
+    const loadOne = (url) =>
+      new Promise((resolve) => {
+        const existing = COVER_IMG_CACHE.get(url);
+        if (existing && (existing.status === "ready" || existing.status === "error")) {
+          resolve();
+          return;
+        }
+        loadCoverUrlIntoCache(url, null, resolve);
+        const entry = COVER_IMG_CACHE.get(url);
+        if (!entry || entry.status !== "loading") {
+          resolve();
+        }
+      });
+
+    const runWorker = async () => {
+      while (_pendingQueue && _pendingQueue.length > 0) {
+        const url = _pendingQueue.shift();
+        _queuedSet.delete(url);
+        if (!url) continue;
+        await loadOne(url);
+        completed += 1;
+        if (completed % 12 === 0) notify();
+      }
+    };
+
+    return Promise.all(Array.from({ length: workerCount }, () => runWorker())).then(() => {
+      notify();
+    });
+  });
+
+  return _preloadPromise;
 }
 
 const SIZE_PX = {

@@ -18,9 +18,19 @@ export default defineConfig({
     },
   },
   server: {
+    allowedHosts: true,
     proxy: {
       "/api": {
-        target: "http://127.0.0.1:8000",
+        target: process.env.VITE_API_PROXY || "http://127.0.0.1:8765",
+        changeOrigin: true,
+      },
+    },
+  },
+  preview: {
+    allowedHosts: true,
+    proxy: {
+      "/api": {
+        target: process.env.VITE_API_PROXY || "http://127.0.0.1:8765",
         changeOrigin: true,
       },
     },

@@ -68,8 +68,11 @@ export class AtlasView {
     this.queryForm = document.getElementById("atlasQueryForm");
     this.queryInput = document.getElementById("atlasQueryInput");
     this.clearQueryBtn = document.getElementById("atlasClearQueryBtn");
+    this.zoomInBtn = document.getElementById("atlasZoomInBtn");
+    this.zoomOutBtn = document.getElementById("atlasZoomOutBtn");
     this.resetZoomBtn = document.getElementById("atlasResetZoomBtn");
     this.colorModeEl = document.getElementById("atlasColorMode");
+    this.pinchState = null;
 
     this.loaded = false;
     this.data = null;
@@ -125,6 +128,14 @@ export class AtlasView {
     this.clearQueryBtn?.addEventListener("click", () => {
       this.queryInput.value = "";
       this.highlightedIds.clear();
+      this._draw();
+    });
+    this.zoomInBtn?.addEventListener("click", () => {
+      this.scale = Math.min(12, this.scale * 1.35);
+      this._draw();
+    });
+    this.zoomOutBtn?.addEventListener("click", () => {
+      this.scale = Math.max(0.6, this.scale / 1.35);
       this._draw();
     });
     this.resetZoomBtn?.addEventListener("click", () => {
@@ -207,7 +218,7 @@ export class AtlasView {
         <aside id="atlasDetail" class="atlas-detail">
           <div class="inspector-empty">
             <h2>Mapa de Temas (${this.points.length} episódios)</h2>
-            <p>Use a roda do mouse para dar <strong>zoom</strong>, arraste para <strong>mover</strong> (no celular, arraste com o dedo) e toque em qualquer ponto para ouvir e abrir o episódio.</p>
+            <p>Use a roda do mouse para dar <strong>zoom</strong>, arraste para <strong>mover</strong> (no celular, arraste ou faça pinça para dar zoom) e toque em qualquer ponto para ouvir e abrir o episódio.</p>
             <p class="muted-sm">Digite uma ideia acima para iluminar os episódios mais próximos do assunto.</p>
           </div>
         </aside>
@@ -357,7 +368,7 @@ export class AtlasView {
 
   _hitTest(mx, my) {
     let best = null;
-    let bestDist = 11;
+    let bestDist = window.matchMedia?.("(pointer: coarse)")?.matches ? 16 : 11;
     for (const p of this.points) {
       const s = this._toScreen(p);
       const d = Math.hypot(s.x - mx, s.y - my);
@@ -413,9 +424,28 @@ export class AtlasView {
       this.dragStart = { x: e.clientX - this.offsetX, y: e.clientY - this.offsetY };
     });
 
-    // Single-finger touch pan for mobile visitors
+    // Single-finger touch pan & two-finger pinch-to-zoom for mobile visitors
     this.canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) {
+        this.touchDragging = false;
+        this.dragging = false;
+        const [t1, t2] = e.touches;
+        const rect = this.canvas.getBoundingClientRect();
+        const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+        const midX = (t1.clientX + t2.clientX) / 2 - rect.left - rect.width / 2;
+        const midY = (t1.clientY + t2.clientY) / 2 - rect.top - rect.height / 2;
+        this.pinchState = {
+          dist: Math.max(1, dist),
+          scale: this.scale,
+          midX,
+          midY,
+          offsetX: this.offsetX,
+          offsetY: this.offsetY,
+        };
+        return;
+      }
       if (e.touches.length !== 1) return;
+      this.pinchState = null;
       const t = e.touches[0];
       this.touchDragging = true;
       this.dragging = true;
@@ -425,6 +455,23 @@ export class AtlasView {
     }, { passive: true });
 
     this.canvas.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 2 && this.pinchState) {
+        e.preventDefault();
+        const [t1, t2] = e.touches;
+        const rect = this.canvas.getBoundingClientRect();
+        const newDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+        const ratio = newDist / this.pinchState.dist;
+        const nextScale = Math.max(0.6, Math.min(12, this.pinchState.scale * ratio));
+        const scaleFactor = nextScale / this.pinchState.scale;
+        const midX = (t1.clientX + t2.clientX) / 2 - rect.left - rect.width / 2;
+        const midY = (t1.clientY + t2.clientY) / 2 - rect.top - rect.height / 2;
+        this.scale = nextScale;
+        this.offsetX = midX - (this.pinchState.midX - this.pinchState.offsetX) * scaleFactor;
+        this.offsetY = midY - (this.pinchState.midY - this.pinchState.offsetY) * scaleFactor;
+        this.dragMoved = true;
+        this._draw();
+        return;
+      }
       if (!this.touchDragging || e.touches.length !== 1) return;
       e.preventDefault();
       const t = e.touches[0];
@@ -437,6 +484,7 @@ export class AtlasView {
     }, { passive: false });
 
     const endTouchPan = () => {
+      this.pinchState = null;
       if (!this.touchDragging) return;
       this.touchDragging = false;
       this.dragging = false;
