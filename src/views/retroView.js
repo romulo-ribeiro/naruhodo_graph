@@ -604,7 +604,7 @@ export class RetroView {
         const role = escapeHtml(it.role || "Convidado(a) do Naruhodo Entrevista");
         const fieldMeta = INTERVIEW_FIELDS[it.field] || null;
         const fieldPill = fieldMeta
-          ? `<span class="interview-field-pill"><span class="field-legend-dot" style="background:${fieldMeta.color}"></span>${escapeHtml(fieldMeta.short)}</span>`
+          ? `<span class="interview-field-pill"><span class="field-legend-dot" style="background:${fieldColor(fieldMeta)}"></span>${escapeHtml(fieldMeta.short)}</span>`
           : "";
         const cover = it.cover_url
           ? `<img class="interview-cover" src="${escapeHtml(it.cover_url)}" alt="Capa do Naruhodo Entrevista #${num} — ${escapeHtml(guest)}" width="72" height="72" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true">`
@@ -1741,7 +1741,7 @@ export class RetroView {
     const editorSpotlightHtml = ei?.totalSpeeches > 0 ? `
       <article class="editor-spotlight-card">
         <div class="editor-spotlight-copy">
-          <p class="retro-kicker" style="color:var(--zine-hanko);margin-bottom:0.3rem">BASTIDORES NO MICROFONE · O TERCEIRO ELEMENTO INVISÍVEL</p>
+          <p class="retro-kicker" style="color:var(--zine-hanko-text);margin-bottom:0.3rem">BASTIDORES NO MICROFONE · O TERCEIRO ELEMENTO INVISÍVEL</p>
           <h3 class="editor-spotlight-title">Reginaldo Cursino: ${ei.totalSpeeches} aparições faladas do editor</h3>
           <p class="editor-spotlight-body">
             Editor de áudio e sonoplasta do Naruhodo!, Reginaldo raramente larga a mesa de som — mas em ${ei.episodesCount} episódios (do #${escapeHtml(String(firstEp))} ao #${escapeHtml(String(lastEp))}, ~${ei.totalDurationMin} min ao todo) ele entrou no ar para mandar perguntas, contar causos ou responder ao Ken e ao Altay.
@@ -1749,7 +1749,7 @@ export class RetroView {
         </div>
         <div class="editor-spotlight-actions">
           <button type="button" class="btn-zine btn-zine-primary" data-play-ep="${escapeHtml(String(firstSpeech.file_id))}" data-play-sec="${Math.floor(firstSec)}" data-play-title="${escapeHtml(firstSpeech.episode_title || `Naruhodo #${firstEp}`)}" data-play-speaker="Reginaldo Cursino">${ICON_PLAY} Ouvir #${escapeHtml(String(firstEp))} · ${formatTime(firstSec)}</button>
-          <button type="button" class="btn-zine btn-zine-secondary" data-nav-tab="ciencia" data-nav-target="editorSpeechesCard">Ver todas as ${ei.totalSpeeches} falas →</button>
+          <button type="button" class="btn-zine btn-zine-paper" data-nav-tab="ciencia" data-nav-target="editorSpeechesCard">Ver todas as ${ei.totalSpeeches} falas →</button>
         </div>
       </article>
     ` : "";

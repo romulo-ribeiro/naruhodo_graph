@@ -425,7 +425,7 @@ body.has-player {
     align-items: center;
     gap: 0.3rem;
     font-size: 0.78rem;
-    color: var(--zine-text-ink-muted);
+    color: var(--stage-text-muted);
     cursor: pointer;
 }
 

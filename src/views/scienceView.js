@@ -1,7 +1,7 @@
 import { coverImgHtml } from "../covers.js";
 import { ICON_PLAY, apiFetch, compactEpisodeTitle, escapeHtml, evidenceTierLabel, formatTime } from "../utils.js";
 
-function renderHorizontalBars(items, valueKey = "count", labelKey = "name", color = "#14266b") {
+function renderHorizontalBars(items, valueKey = "count", labelKey = "name", color = "var(--zine-altay-paper)") {
   if (!items || items.length === 0) return `<p class="muted-sm">Sem dados disponíveis.</p>`;
   const maxVal = Math.max(1, ...items.map((it) => Number(it[valueKey] || 0)));
   return `
@@ -21,7 +21,7 @@ function renderHorizontalBars(items, valueKey = "count", labelKey = "name", colo
   `;
 }
 
-function renderVerticalBarSvg(items, labelKey, valueKey, color = "#14266b", ariaLabel = "Gráfico de barras") {
+function renderVerticalBarSvg(items, labelKey, valueKey, color = "var(--zine-altay-paper)", ariaLabel = "Gráfico de barras") {
   if (!items || items.length === 0) return `<p class="muted-sm">Sem dados disponíveis.</p>`;
   const width = 520;
   const height = 190;
@@ -52,7 +52,7 @@ function renderVerticalBarSvg(items, labelKey, valueKey, color = "#14266b", aria
 
   return `
     <svg viewBox="0 0 ${width} ${height}" class="chart-svg" role="img" aria-label="${escapeHtml(ariaLabel)}">
-      <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="#cbd5e1" />
+      <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="var(--zine-paper-border)" />
       ${bars}
     </svg>
   `;
@@ -147,7 +147,7 @@ export class ScienceView {
       <div class="two-col-charts">
         <div class="card">
           <h4 class="card-title">Top Periódicos Científicos</h4>
-          ${renderHorizontalBars(data.top_journals, "count", "name", "#14266b")}
+          ${renderHorizontalBars(data.top_journals, "count", "name", "var(--zine-altay-paper)")}
         </div>
         <div class="card">
           <h4 class="card-title">Principais Disciplinas</h4>
@@ -158,11 +158,11 @@ export class ScienceView {
       <div class="two-col-charts" style="margin-top:1rem">
         <div class="card">
           <h4 class="card-title">Níveis de Evidência Científica</h4>
-          ${renderHorizontalBars(tiers, "count", "displayLabel", "#047857")}
+          ${renderHorizontalBars(tiers, "count", "displayLabel", "var(--zine-bib-paper)")}
         </div>
         <div class="card">
           <h4 class="card-title">Recência das Citações (Idade do Artigo)</h4>
-          ${renderVerticalBarSvg(data.recency_histogram, "age_bucket", "count", "#9a4506", "Recência das citações por idade do artigo")}
+          ${renderVerticalBarSvg(data.recency_histogram, "age_bucket", "count", "var(--zine-ken-paper)", "Recência das citações por idade do artigo")}
         </div>
       </div>
     `;
@@ -255,7 +255,7 @@ export class ScienceView {
         <svg viewBox="0 0 ${width} ${height}" class="chart-svg" role="img" aria-label="Evolução do tempo de fala e duração">
           <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="var(--zine-paper-border)" />
           ${barsSvg}
-          ${byYear.length > 1 ? `<polyline fill="none" stroke="#0f172a" stroke-width="2" points="${durPoints}" />` : ""}
+          ${byYear.length > 1 ? `<polyline fill="none" stroke="var(--zine-text-paper)" stroke-width="2" points="${durPoints}" />` : ""}
           ${durDots}
         </svg>
       </div>

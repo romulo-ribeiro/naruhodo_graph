@@ -493,7 +493,7 @@ export class StoriesModal {
           const cov = epMatch ? coverImgHtml(epMatch[1], it.title, "xs") : "";
           return `
           <div style="display:flex;align-items:center;gap:0.65rem;padding:0.55rem 0.7rem;border-radius:8px;background:var(--zine-paper);border:1px solid var(--zine-paper-border)">
-            ${cov || `<strong style="font-family:var(--font-display);font-size:1.1rem;color:var(--zine-hanko)">${it.num}</strong>`}
+            ${cov || `<strong style="font-family:var(--font-display);font-size:1.1rem;color:var(--zine-hanko-text)">${it.num}</strong>`}
             <div>
               <div style="font-weight:700;font-size:0.84rem">${escapeHtml(it.title)}</div>
               <div style="font-size:0.74rem;color:var(--zine-text-paper-muted);font-variant-numeric:tabular-nums">${escapeHtml(it.meta)}</div>
@@ -513,7 +513,7 @@ export class StoriesModal {
             <div style="padding:1.05rem 1.05rem 0.95rem 1.45rem;border-radius:14px;background:var(--zine-paper-card);border:1.4px solid var(--zine-paper-border);display:flex;flex-direction:column;gap:0.6rem;position:relative">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;min-width:0">
                 <div style="min-width:0;flex:1">
-                  <div style="font-size:0.74rem;font-weight:700;color:var(--zine-hanko);font-variant-numeric:tabular-nums">Trilha · ${escapeHtml(topic.mins)}</div>
+                  <div style="font-size:0.74rem;font-weight:700;color:var(--zine-hanko-text);font-variant-numeric:tabular-nums">Trilha · ${escapeHtml(topic.mins)}</div>
                   <div style="font-family:var(--font-display);font-weight:800;font-size:1.45rem;line-height:1.1;margin-top:0.2rem;overflow-wrap:break-word">${escapeHtml(topic.title)}</div>
                 </div>
                 <div class="hanko-seal hanko-sm" aria-hidden="true">
