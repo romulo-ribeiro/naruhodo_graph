@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import re
 
+from indexer.boilerplate import is_boilerplate_passage
 from indexer.catalog import direct_media_url
 from indexer.concept_lifelines import (
     build_verbatim_excerpt,
@@ -55,35 +56,63 @@ class CatchphraseDefinition:
 
 CATCHPHRASE_DEFINITIONS: tuple[CatchphraseDefinition, ...] = (
     CatchphraseDefinition(
-        id="ilustrissimo",
-        label="Ilustríssimo ouvinte",
-        pattern=re.compile(r"\bilustrissim[oa]s?\s+ouvinte\w*\b"),
-        preferred_role="Ken",
-    ),
-    CatchphraseDefinition(
         id="depende",
         label="Depende",
         pattern=re.compile(r"\bdepende\b"),
         preferred_role="Altay",
     ),
     CatchphraseDefinition(
-        id="publico_leigo",
-        label="Público leigo",
-        pattern=re.compile(r"\bpublico\s+leigo\b"),
+        id="deixar_na_descricao",
+        label="Vamos deixar na descrição",
+        pattern=re.compile(
+            r"\b(?:vamos|vou|a\s+gente\s+vai)\s+deixar\s+(?:na\s+descricao|no\s+post|os?\s+links?)\b|\bdeixar\s+(?:aqui\s+)?na\s+descricao\b"
+        ),
         preferred_role="Altay",
     ),
     CatchphraseDefinition(
-        id="em_que_sentido",
-        label="Em que sentido",
-        pattern=re.compile(r"\bem\s+qu(?:e|al)\s+sentidos?\b"),
+        id="senso_comum",
+        label="Senso comum",
+        pattern=re.compile(r"\bsenso\s+comum\b"),
         preferred_role="Altay",
     ),
     CatchphraseDefinition(
-        id="quem_faz_a_pauta",
-        label="Aqui no Naruhodo quem faz a pauta é você",
-        pattern=re.compile(r"quem\s+faz\s+a\s+pauta\s+e\s+voce"),
+        id="ciencia_tem_a_dizer",
+        label="O que a ciência tem a dizer",
+        pattern=re.compile(r"\bciencia\s+tem\s+a\s+dizer\b"),
         preferred_role="Ken",
     ),
+    CatchphraseDefinition(
+        id="otima_pergunta",
+        label="Boa / ótima pergunta",
+        pattern=re.compile(r"\b(?:otima|excelente|boa)\s+pergunta\b"),
+        preferred_role="Altay",
+    ),
+    CatchphraseDefinition(
+        id="nao_e_bem_assim",
+        label="Não é bem assim",
+        pattern=re.compile(r"\bnao\s+e\s+bem\s+assim\b"),
+        preferred_role="Altay",
+    ),
+)
+
+_CATCHPHRASE_BUMPER_RE = re.compile(
+    r"quem\s+faz\s+a\s+pauta\s+e\s+voce|"
+    r"podcast\s+p(?:a)?ra\s+quem\s+tem\s+fome\s+de\s+aprender|"
+    r"bem[\s-]+vind[oa]s?\s+ao\s+naruhodo|"
+    r"ciencia\s+e\s+senso\s+comum|"
+    r"confrontar\s+a\s+ciencia\s+com\s+a\s+sabedoria\s+popular|"
+    r"este\s+podcast\s+e\s+apresentado\s+por|"
+    r"(?:domo|tomo)\s+arigato|"
+    r"ate\s+o\s+proximo\s+naruhodo|"
+    r"recados\s+da\s+paroquia|"
+    r"apoia\.se|apoia\s+se|orelo|picpay|padrim|"
+    r"naruhodo@b9|podcast@naruhodo|"
+    r"mande\s+(?:seu|um)\s+e[\s-]*mail|"
+    r"grupo\s+(?:secreto\s+)?(?:no|do)\s+telegram|"
+    r"manter\s+o\s+naruhodo\s+no\s+ar|"
+    r"quadro\s+que\s+depende\s+inteiramente\s+da\s+sua\s+participacao|"
+    r"depende\s+inteiramente\s+da\s+sua\s+participacao|"
+    r"depende\s+de\s+voce\s+(?:tambem\s+)?(?:para|pra)\s+(?:manter|existir|continuar)"
 )
 
 # Deterministic detector patterns for Reginaldo Cursino's occasional spoken appearances
@@ -392,19 +421,33 @@ def extract_catchphrase_hits(
     """Extract deduplicated timestamped catchphrase hits for a single episode."""
     hits: dict[str, list[dict]] = {d.id: [] for d in definitions}
     last_ts: dict[str, float] = {}
+    duration_sec = float(
+        episode_meta.get("duration_sec")
+        or (segments[-1].get("end", 0.0) if segments else 0.0)
+    )
 
     for i, seg in enumerate(segments):
         norm_txt = strip_accents(seg.get("text", ""))
         if not norm_txt or is_asr_hallucination(norm_txt):
             continue
+        matched = [defn for defn in definitions if defn.pattern.search(norm_txt)]
+        if not matched:
+            continue
         start = float(seg.get("start", 0.0))
+        win_raw = " ".join(
+            (segments[j].get("text") or "")
+            for j in range(max(0, i - 1), min(len(segments), i + 2))
+        )
+        win_norm = strip_accents(win_raw)
+        if _CATCHPHRASE_BUMPER_RE.search(win_norm) or is_boilerplate_passage(
+            win_raw, start, duration_sec
+        ):
+            continue
         raw_spk = seg.get("speaker")
         mapped = speaker_mapping.get(raw_spk, raw_spk or "UNKNOWN") if raw_spk else "UNKNOWN"
         role = canonical_role(mapped)
 
-        for defn in definitions:
-            if not defn.pattern.search(norm_txt):
-                continue
+        for defn in matched:
             prev = last_ts.get(defn.id)
             if prev is not None and start - prev <= dedup_window_sec:
                 continue
@@ -711,6 +754,7 @@ def build_speaker_dynamics(
             "episode_title": title,
             "pub_year": pub_year,
             "media_url": media_url,
+            "duration_sec": ep_metrics["duration_sec"],
         }
         cp_hits = extract_catchphrase_hits(segments, ep_meta, mapping)
         for cp_id, hits in cp_hits.items():

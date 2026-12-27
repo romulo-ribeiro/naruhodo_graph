@@ -77,9 +77,9 @@ export function defaultLiveStats() {
     altayLastYearPct: 78,
     years: DEFAULT_YEARS,
     catchphrases: [
-      { count: 527, quote: "“Depende!”", desc: "A resposta mais científica do podcast · 1º lugar", query: "depende" },
-      { count: 481, quote: "“Aqui no Naruhodo quem faz a pauta é você”", desc: "Marca clássica dos episódios · 2º lugar", query: "quem faz a pauta" },
-      { count: 274, quote: "“Ilustríssimo ouvinte”", desc: "A saudação clássica do Ken · 3º lugar", query: "Ilustríssimo ouvinte" },
+      { count: 526, quote: "“Depende”", desc: "A expressão campeã em 10 anos · 1º lugar", query: "Depende" },
+      { count: 304, quote: "“Vamos deixar na descrição”", desc: "Marca clássica dos episódios · 2º lugar", query: "Vamos deixar na descrição" },
+      { count: 220, quote: "“Senso comum”", desc: "Presença marcante no acervo · 3º lugar", query: "Senso comum" },
     ],
     editorInterventions: {
       editorName: "Reginaldo Cursino",

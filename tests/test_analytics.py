@@ -225,13 +225,43 @@ def test_fallback_speaker_heuristic_and_catchphrases(tmp_path: Path) -> None:
         },
         {
             "start": 11.0,
-            "end": 30.0,
-            "speaker": "SPEAKER_00",
-            "text": "Então Ken, depende. Para o público leigo, em que sentido falamos de placebo?",
+            "end": 20.0,
+            "speaker": "SPEAKER_01",
+            "text": "Ciência e senso comum. Hoje é dia de confrontar a ciência com a sabedoria popular.",
         },
         {
-            "start": 32.0,
-            "end": 42.0,
+            "start": 120.0,
+            "end": 140.0,
+            "speaker": "SPEAKER_00",
+            "text": "Para contextualizar o tema de hoje, vamos olhar para um experimento clássico.",
+        },
+        {
+            "start": 250.0,
+            "end": 265.0,
+            "speaker": "SPEAKER_01",
+            "text": "Altay, o que a ciência tem a dizer sobre isso?",
+        },
+        {
+            "start": 266.0,
+            "end": 285.0,
+            "speaker": "SPEAKER_00",
+            "text": "Boa pergunta. Então Ken, depende. Não é bem assim no senso comum, vamos deixar na descrição o estudo.",
+        },
+        {
+            "start": 286.0,
+            "end": 295.0,
+            "speaker": "SPEAKER_00",
+            "text": "Os pesquisadores compararam efeito placebo entre dois grupos ao longo de seis semanas.",
+        },
+        {
+            "start": 300.0,
+            "end": 310.0,
+            "speaker": "SPEAKER_01",
+            "text": "Esse é um quadro que depende inteiramente da sua participação.",
+        },
+        {
+            "start": 500.0,
+            "end": 510.0,
             "speaker": "SPEAKER_01",
             "text": "Lembrando que aqui no Naruhodo quem faz a pauta é você! Um abraço ao Reginaldo Cursino.",
         },
@@ -247,23 +277,27 @@ def test_fallback_speaker_heuristic_and_catchphrases(tmp_path: Path) -> None:
         "episode_title": "Naruhodo #200 - Teste",
         "pub_year": 2019,
         "media_url": "https://cdn.simplecast.com/audio/200.mp3",
+        "duration_sec": 600.0,
     }
-    # Ensure WhisperX initial_prompt hallucinations are excluded from catchphrases
+    # Ensure WhisperX initial_prompt hallucinations and intro/outro bumpers are excluded
     segments_with_hallucination = segments + [
         {
-            "start": 50.0,
-            "end": 55.0,
+            "start": 350.0,
+            "end": 355.0,
             "speaker": "SPEAKER_00",
             "text": "Ciência, psicologia, estatística, metodologia científica, público leigo, referências bibliográficas.",
         }
     ]
     cp = extract_catchphrase_hits(segments_with_hallucination, ep_meta, inferred)
-    assert len(cp["ilustrissimo"]) == 1
     assert len(cp["depende"]) == 1
-    assert len(cp["publico_leigo"]) == 1
-    assert len(cp["em_que_sentido"]) == 1
+    assert len(cp["deixar_na_descricao"]) == 1
+    assert len(cp["senso_comum"]) == 1
+    assert len(cp["ciencia_tem_a_dizer"]) == 1
+    assert len(cp["otima_pergunta"]) == 1
+    assert len(cp["nao_e_bem_assim"]) == 1
+    assert "quem_faz_a_pauta" not in cp
+    assert "ilustrissimo" not in cp
     assert "reginaldo_cursino" not in cp
-    assert len(cp["quem_faz_a_pauta"]) == 1
 
     # End-to-end smoke test on synthetic workspace verifying Chartable stripping & contract keys
     tdir = tmp_path / "transcripts"

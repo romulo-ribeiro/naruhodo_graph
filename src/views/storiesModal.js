@@ -352,8 +352,8 @@ export class StoriesModal {
       ctaHtml = `<button type="button" class="story-cta-btn" data-story-play="160" data-story-sec="1767">▶ Ouvir no #160 · 29:27</button>`;
     } else if (this.index === 2) {
       const remPct = Math.max(0, 100 - d.altayPct - d.kenPct).toFixed(1).replace(".", ",");
-      const cp1 = d.catchphrases[0] || { quote: "“Depende”", count: 527 };
-      const cp2 = d.catchphrases[1] || { quote: "“Quem faz a pauta é você”", count: 481 };
+      const cp1 = d.catchphrases[0] || { quote: "“Depende”", count: 526 };
+      const cp2 = d.catchphrases[1] || { quote: "“Vamos deixar na descrição”", count: 304 };
       const blockText = dark ? "#0f1115" : "#ffffff";
       const blocks = ["K", "K", "A", "A", "K", "A", "A", "A", "K", "A", "A"]
         .map(

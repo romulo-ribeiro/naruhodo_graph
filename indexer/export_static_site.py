@@ -29,10 +29,11 @@ PRESET_SEARCH_QUERIES = [
     "critérios de causalidade de Bradford Hill",
     "diferença entre eficiência e eficácia",
     "depende",
-    "quem faz a pauta",
-    "Aqui no Naruhodo quem faz a pauta é você",
+    "vamos deixar na descrição",
+    "senso comum",
+    "o que a ciência tem a dizer",
+    "não é bem assim",
     "Reginaldo Cursino",
-    "ilustríssimo ouvinte",
 ]
 
 PRESET_TRILHA_TOPICS = [
